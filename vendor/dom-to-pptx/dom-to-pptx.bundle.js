@@ -60811,6 +60811,8 @@ ${polygons}
         line: hasBorder ? { color: borderCol.hex, width: borderWidth * 0.75 * scale } : null,
       };
 
+      mdutilWidenPseudoText(textOptions, node, pseudoStyle, config); // [MarkdownUtil patch #41]
+
       if (isCircle) {
         textOptions.rectRadius = Math.min(w, h) / 2;
       } else if (borderRadius > 0) {
@@ -60897,6 +60899,159 @@ ${polygons}
     return count;
   }
 
+
+  // [MarkdownUtil patch #41] ここから: MarkdownUtilが追加した補助関数（tools/patch-dom-to-pptx.mjs）
+  // ブラウザ上で1行に収まっているテキストの図形に、描画差を吸収する余裕幅を足す。
+  function mdutilCountLines(target) {
+    const range = document.createRange();
+    if (target.nodeType === 3) range.selectNode(target);
+    else range.selectNodeContents(target);
+    const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0.5 && r.height > 0.5);
+    range.detach();
+    const lines = [];
+    for (const r of rects) {
+      const mid = r.top + r.height / 2;
+      if (!lines.some((line) => Math.abs(line - mid) < r.height / 2)) lines.push(mid);
+    }
+    return lines.length;
+  }
+
+  function mdutilIsInline(el) {
+    const display = window.getComputedStyle(el).display;
+    return display.startsWith('inline') || display === 'contents' || display === 'ruby';
+  }
+
+  function mdutilIsDecorated(style) {
+    // 計算後の透明色は rgba(0, 0, 0, 0) / transparent。アルファが0の色は背景なしとみなす。
+    const hasBg = (!!style.backgroundImage && style.backgroundImage !== 'none')
+      || !/^(transparent|rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0(\.0+)?\s*\))$/.test(style.backgroundColor);
+    const hasBorder = ['Top', 'Right', 'Bottom', 'Left'].some((side) => (parseFloat(style['border' + side + 'Width']) || 0) > 0
+      && style['border' + side + 'Style'] !== 'none');
+    return hasBg || hasBorder || style.overflowX !== 'visible' || style.display === 'table-cell';
+  }
+
+  // 余裕幅を足してよい範囲（ブラウザ座標のpx）。祖先をたどり、
+  //  - スライド（変換の起点のsection）に達したら、その余白を含む内側（padding box）まで
+  //  - 背景・枠線・はみ出し制限のある箱（引用・表のセル・カード等）に達したら、その内容領域まで
+  //  - 途中の各階層で、同じ行に並ぶブロック要素（2列・カード型の配置）の手前まで
+  // に制限する。同じ行の文中の要素（太字・インラインコード等）は、元から隣り合って並ぶため制限しない。
+  function mdutilGrowBounds(target, isTextNode, box) {
+    let left = -Infinity;
+    let right = Infinity;
+    let cur = isTextNode ? target.parentElement : target;
+    for (let depth = 0; cur && depth < 50; depth++) {
+      const curStyle = window.getComputedStyle(cur);
+      const isOutOfFlow = curStyle.position === 'absolute' || curStyle.position === 'fixed';
+      const parent = isOutOfFlow ? (cur.offsetParent || cur.parentElement) : cur.parentElement;
+      if (!parent || (parent.namespaceURI !== 'http://www.w3.org/1999/xhtml')) break;
+      if (!isOutOfFlow) {
+        for (const sib of Array.from(parent.children)) {
+          if (sib === cur || mdutilIsInline(sib)) continue;
+          const sibStyle = window.getComputedStyle(sib);
+          if (sibStyle.position === 'absolute' || sibStyle.position === 'fixed' || sibStyle.display === 'none') continue;
+          const sr = sib.getBoundingClientRect();
+          if (sr.width <= 0 || sr.height <= 0) continue;
+          if (!(sr.top < box.bottom - 0.5 && sr.bottom > box.top + 0.5)) continue;
+          if (sr.left >= box.right - 0.5) right = Math.min(right, sr.left);
+          if (sr.right <= box.left + 0.5) left = Math.max(left, sr.right);
+        }
+      }
+      const ps = window.getComputedStyle(parent);
+      const pr = parent.getBoundingClientRect();
+      const bl = parseFloat(ps.borderLeftWidth) || 0;
+      const br = parseFloat(ps.borderRightWidth) || 0;
+      const isSlideRoot = parent.tagName.toLowerCase() === 'section'
+        && parent.parentElement && parent.parentElement.namespaceURI !== 'http://www.w3.org/1999/xhtml';
+      if (isSlideRoot || isOutOfFlow) {
+        left = Math.max(left, pr.left + bl);
+        right = Math.min(right, pr.right - br);
+        break;
+      }
+      if (mdutilIsDecorated(ps)) {
+        left = Math.max(left, pr.left + bl + (parseFloat(ps.paddingLeft) || 0));
+        right = Math.min(right, pr.right - br - (parseFloat(ps.paddingRight) || 0));
+        break;
+      }
+      cur = parent;
+    }
+    if (!Number.isFinite(left) || !Number.isFinite(right)) return null;
+    return { left, right };
+  }
+
+  function mdutilApplySlack(options, box, bounds, fontSizePx, config) {
+    if (!bounds) return;
+    const slack = Math.max(fontSizePx, box.width * 0.06);
+    const align = options.align || 'left';
+    const roomLeft = Math.max(0, box.left - bounds.left);
+    const roomRight = Math.max(0, bounds.right - box.right);
+    let addLeft = 0;
+    let addRight = 0;
+    if (align === 'center' || align === 'ctr') {
+      addLeft = addRight = Math.min(slack / 2, roomLeft, roomRight);
+    } else if (align === 'right' || align === 'r') {
+      addLeft = Math.min(slack, roomLeft);
+    } else {
+      addRight = Math.min(slack, roomRight);
+    }
+    if (addLeft + addRight <= 0) return;
+    const k = PX_TO_INCH * config.scale;
+    options.x -= addLeft * k;
+    options.w += (addLeft + addRight) * k;
+  }
+
+  function mdutilBoxOf(options, config) {
+    const k = PX_TO_INCH * config.scale;
+    const left = (options.x - config.offX) / k + config.rootX;
+    const top = (options.y - config.offY) / k + config.rootY;
+    const width = options.w / k;
+    const height = options.h / k;
+    return { left, top, width, height, right: left + width, bottom: top + height };
+  }
+
+  function mdutilWidenSingleLineText(options, target, isTextNode, config) {
+    try {
+      if (!options || options.wrap === false || options.rotate || options.vert || options.fill || options.line) return options;
+      if (mdutilCountLines(target) !== 1) return options;
+      const el = isTextNode ? target.parentElement : target;
+      const box = mdutilBoxOf(options, config);
+      const fontSizePx = parseFloat(window.getComputedStyle(el).fontSize) || 16;
+      mdutilApplySlack(options, box, mdutilGrowBounds(target, isTextNode, box), fontSizePx, config);
+    } catch (e) {
+      console.warn('dom-to-pptx (MarkdownUtil patch): text slack skipped', e);
+    }
+    return options;
+  }
+
+  // 疑似要素（ページ番号等）。Rangeで行数を数えられないため、高さが1行分かどうかで判定する。
+  function mdutilWidenPseudoText(options, host, pseudoStyle, config) {
+    try {
+      if (!options || options.fill || options.line || options.rotate) return options;
+      const fontSizePx = parseFloat(pseudoStyle.fontSize) || 16;
+      const lineHeightPx = parseFloat(pseudoStyle.lineHeight) || fontSizePx * 1.2;
+      const box = mdutilBoxOf(options, config);
+      if (box.height > lineHeightPx * 1.5) return options;
+      const hostStyle = window.getComputedStyle(host);
+      const hr = host.getBoundingClientRect();
+      const bounds = pseudoStyle.position === 'absolute' || pseudoStyle.position === 'fixed'
+        ? { left: hr.left + (parseFloat(hostStyle.borderLeftWidth) || 0), right: hr.right - (parseFloat(hostStyle.borderRightWidth) || 0) }
+        : { left: hr.left + (parseFloat(hostStyle.paddingLeft) || 0), right: hr.right - (parseFloat(hostStyle.paddingRight) || 0) };
+      mdutilApplySlack(options, box, bounds, fontSizePx, config);
+    } catch (e) {
+      console.warn('dom-to-pptx (MarkdownUtil patch): pseudo text slack skipped', e);
+    }
+    return options;
+  }
+
+  // 箇条書き: 記号用の段落インデント分を左内部余白から差し引く（CSSでは記号もpadding-leftの中に置かれる）。
+  function mdutilListMargin(listMargin, listItems, config) {
+    const hasBullet = listItems.some((p) => p && p.options && p.options.bullet);
+    if (!hasBullet || !Array.isArray(listMargin)) return listMargin;
+    const margin = listMargin.slice();
+    margin[0] = Math.max(0, (margin[0] || 0) - 20 * config.scale);
+    return margin;
+  }
+  // [MarkdownUtil patch #41] ここまで
+
   function prepareRenderItem(node, config, domOrder, pptx, effectiveZIndex, computedStyle, globalOptions = {}) {
     // 1. Text Node Handling
     if (node.nodeType === 3) {
@@ -60947,7 +61102,8 @@ ${polygons}
             // Honor CSS white-space: a `nowrap`/`pre` element must not re-wrap in
             // the exported slide (otherwise a single line measured in the browser
             // can wrap in PowerPoint/LibreOffice due to font-metric differences).
-            options: {
+            // [MarkdownUtil patch #41]
+            options: mdutilWidenSingleLineText({
               x,
               y,
               w: unrotatedW,
@@ -60955,7 +61111,7 @@ ${polygons}
               margin: 0,
               autoFit: true,
               wrap: !(style.whiteSpace === 'nowrap' || style.whiteSpace === 'pre'),
-            },
+            }, node, true, config),
           },
         ],
         stopRecursion: false,
@@ -61303,7 +61459,7 @@ ${polygons}
             align: 'left',
             valign: 'top',
             // CSS padding applied as PPTX text box insets, in points
-            margin: listMargin,
+            margin: mdutilListMargin(listMargin, listItems, config), // [MarkdownUtil patch #41]
             autoFit: true,
             wrap: !(style.whiteSpace === 'nowrap' || style.whiteSpace === 'pre'),
             vert: writingModeVert,
@@ -61637,7 +61793,8 @@ ${polygons}
           zIndex: parentSortKey.concat([0, -1]),
           domOrder,
           textParts: textPayload.text,
-          options: {
+          // [MarkdownUtil patch #41]
+          options: mdutilWidenSingleLineText({
             x,
             y,
             w,
@@ -61650,7 +61807,7 @@ ${polygons}
             autoFit: true,
             vert: writingModeVert,
             ...(writingModeVert && { textDirection: mapVertToTextDirection(writingModeVert) }),
-          },
+          }, node, false, config),
         });
       }
       if (hasCompositeBorder) {
@@ -61747,6 +61904,8 @@ ${polygons}
             vert: writingModeVert,
             ...(writingModeVert && { textDirection: mapVertToTextDirection(writingModeVert) }),
           };
+          // [MarkdownUtil patch #41] 背景・枠線・影の無い（透明な）テキスト図形だけ
+          if (!textOptions.fill && !textOptions.line && !textOptions.shadow) mdutilWidenSingleLineText(textOptions, node, false, config);
           items.push({
             type: 'text',
             zIndex: parentSortKey.concat([0, -1]),

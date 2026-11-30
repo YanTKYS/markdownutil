@@ -147,7 +147,7 @@ Marp Core・Marpitと、`highlight.js`（コードのシンタックスハイラ
 | ライセンス | MIT License（Copyright (c) 2025 Atharva Dharmendra Jagtap and dom-to-pptx contributors） |
 | 入手元 | npm レジストリ: https://www.npmjs.com/package/dom-to-pptx （ソース: https://github.com/atharva9167j/dom-to-pptx） |
 | 利用目的 | レンダリング済みのMarpスライドを、PowerPointで編集できる.pptxへ変換するため（PPTX出力。試験機能） |
-| 配置場所 | `vendor/dom-to-pptx/`（npm配布物の`dist/dom-to-pptx.bundle.js`を改変せずに配置。SHA-256: `df8fca27232864a4ad01d7ad8a5be1e867ab26b9562a3e5e66c8429b644256d4`） |
+| 配置場所 | `vendor/dom-to-pptx/`（npm配布物の`dist/dom-to-pptx.bundle.js`（SHA-256: `df8fca27232864a4ad01d7ad8a5be1e867ab26b9562a3e5e66c8429b644256d4`）に、MarkdownUtilの修正（`tools/patch-dom-to-pptx.mjs`。テキストの余裕幅・箇条書きの余白、詳細は`docs/dependencies.md`）を当てたもの。修正部分には`[MarkdownUtil patch #41]`の目印がある） |
 | ライセンス全文 | `vendor/dom-to-pptx/LICENSE`、`LICENSES/dom-to-pptx-LICENSE.txt`、`LICENSES/dom-to-pptx-dependencies/`（バンドルに含まれる依存ライブラリ分） |
 
 `dom-to-pptx.bundle.js`は、dom-to-pptx自身のビルド（rollup）で以下のライブラリを取り込んだ単一ファイルである。
