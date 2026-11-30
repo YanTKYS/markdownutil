@@ -61,20 +61,16 @@ PowerPoint・レイアウトの複雑なPDFなど、プログラムで生成し�
 
 最新リリース分のみを記載します（過去分はGit履歴を参照）。
 
-- v0.8.0（PPTX出力の試験実装）
-  - `npm test`: 187件すべて成功
-  - Chromium（Playwright）で、静的HTTPサーバ（`python3 -m http.server`）から配信して確認:
-    `SLIDE_SAMPLE`（5枚・日本語・見出し・箇条書き・表・スピーカーノート）と、検証用Markdown
-    （太字・斜体・取消線・インラインコード・番号付き/入れ子リスト・表・引用・コードブロック・data URI画像・
-    `![bg right:40%]`・数式・背景色/文字色ディレクティブ・`_class: lead`）を、default / gaia / uncover ×
-    16:9 / 4:3の全組み合わせでPPTX出力。外部ホストへの通信は0件、コンソールエラー0件（CSPの変更なし）
-  - 生成した`.pptx`をpython-pptxで解析し、枚数・順序・寸法（13.333×7.5 / 10×7.5インチ）・テキスト（`a:t`）・
-    表（`a:tbl`）・発表者ノートを確認。`SLIDE_SAMPLE`の出力には画像要素が無く、文字はすべてテキストとして出力される
-  - LibreOffice（headless）でPDF化した描画結果を元のスライドと並べて比較し、`docs/slides.md`の
-    「再現できないか、崩れることがある」の表の内容を確認した
-  - 二重実行の防止、編集直後（未反映）の出力拒否、PPTX出力後のHTML出力・プレゼン表示・Word出力を確認
-  - 未確認: Microsoft PowerPoint実機での表示・編集（この環境に無いため。LibreOfficeでのみ描画を確認）、
-    Firefox ESR・Edge/Chrome実機、IIS、実際の業務資料、同じサーバ上の画像ファイル（data URIの画像のみ確認）
+- v0.8.1（PPTX出力のテキストレイアウト改善）
+  - `npm test`: 195件すべて成功
+  - 架空の再現資料`test/fixtures/pptx-layout.md`（見出し・幅がぎりぎりの1行・意図した複数行・箇条書き・
+    ヘッダー/フッター・ページ番号・表・2列・CSSでのフォント指定）を、Chromium（Playwright）＋静的HTTPサーバから
+    修正前後でPPTX出力し、図形の幅・内部余白・段落インデント・フォントを解析して比較した。
+    フッターは修正前に全スライドで1文字分だけ折り返していた（LibreOfficeで描画して確認）が、修正後は1行に収まる
+  - 既存の検証用Markdown（3テーマ・16:9/4:3・`SLIDE_SAMPLE`）でも、枚数・テキスト・表・ノートの出力、
+    外部通信0件、PPTX出力後のHTML出力・プレゼン表示・Word出力に変化が無いことを確認
+  - 未確認: Microsoft PowerPoint実機での表示（この環境に無いため、LibreOfficeでのみ描画を確認）。
+    Windows（游ゴシック・Meiryo等が入った環境）での計測結果、IIS
 
 ## IIS実機配置後の確認
 
