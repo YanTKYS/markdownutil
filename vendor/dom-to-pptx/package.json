@@ -1,0 +1,21 @@
+{
+  "name": "dom-to-pptx",
+  "version": "2.1.2",
+  "description": "Browser bundle (dist/dom-to-pptx.bundle.js) of dom-to-pptx, vendored as-is from the npm package.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/atharva9167j/dom-to-pptx.git"
+  },
+  "browser": "dist/dom-to-pptx.bundle.js",
+  "dependencies": {
+    "@puppeteer/browsers": "^3.0.4",
+    "fonteditor-core": "^2.6.3",
+    "html2canvas": "^1.4.1",
+    "jszip": "^3.10.1",
+    "opentype.js": "^2.0.0",
+    "pako": "^2.1.0",
+    "pptxgenjs": "^4.0.1",
+    "puppeteer": "^25.1.0"
+  }
+}

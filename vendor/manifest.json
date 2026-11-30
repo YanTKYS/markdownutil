@@ -36,6 +36,15 @@
       "path": "vendor/docx",
       "license": "MIT",
       "purpose": "Word出力"
+    },
+    {
+      "id": "dom-to-pptx",
+      "displayName": "dom-to-pptx",
+      "npmPackage": "dom-to-pptx",
+      "version": "2.1.2",
+      "path": "vendor/dom-to-pptx",
+      "license": "MIT",
+      "purpose": "PPTX出力（試験機能）"
     }
   ]
 }
