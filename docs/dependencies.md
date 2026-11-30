@@ -12,6 +12,7 @@ MarkdownUtilが同梱している外部ライブラリの管理方針をまと�
 | `markdown-it` | markdown-it | Markdownプレビュー |
 | `marp` | Marp Core（`@marp-team/marp-core`） | スライド表示 |
 | `docx` | docx | Word出力 |
+| `dom-to-pptx` | dom-to-pptx | PPTX出力（試験機能） |
 
 ## 正本
 
@@ -98,6 +99,28 @@ npmパッケージの`dist/index.mjs`をエントリポイントとして`esbuil
 
 - 配置先: `vendor/docx/`
 - バージョン確認: `vendor/docx/package.json`の`version`
+
+### dom-to-pptx
+
+npm配布物のブラウザ向けバンドル（`dist/dom-to-pptx.bundle.js`、UMD形式・依存ライブラリ同梱済み）を
+**改変・再バンドルせず**`vendor/dom-to-pptx/dom-to-pptx.bundle.js`として配置し、
+`LICENSE`と、名前・バージョン・依存を残した`package.json`もあわせて置きます。
+`js/pptx-export.js`がPPTX出力時に一時iframeの`<script>`として読み込むため、ESMへの変換は不要です。
+
+- 取得元: `https://registry.npmjs.org/dom-to-pptx/-/dom-to-pptx-<version>.tgz`
+  （`npm pack dom-to-pptx@<version>`。`npm install`は`puppeteer`等のNode.js向け依存を取得するため不要）
+- 配置先: `vendor/dom-to-pptx/`
+- バージョン確認: `vendor/dom-to-pptx/package.json`の`version`
+
+更新時は、バンドルに含まれる依存ライブラリ（`pptxgenjs`・`jszip`・`html2canvas`等）を
+[`LICENSES/THIRD_PARTY_NOTICES.md`](../LICENSES/THIRD_PARTY_NOTICES.md)の一覧と照合してください。
+バンドルはminifyされていないため、著作権表示・バージョン表記を直接確認できます。あわせて、
+同じnpm配布物の`dist/dom-to-pptx.mjs`を`esbuild`のmetafile付きでバンドルすると、import元の
+パッケージを列挙できます（UMDバンドルには、これに加えてrollupが挿入した`Buffer`・`process`の互換コードが入ります）。
+
+更新後は、`docs/TESTING.md`の「PPTX出力」の項目（3テーマ・4:3、外部通信0件、テキスト・表が
+編集できる要素として出力されること）を確認してください。`autoEmbedFonts`（フォント自動埋め込み）・
+`fetch`によるフォント取得を行わない呼び出し方（`js/pptx-export.js`）は維持します。
 
 ## テストの実行
 

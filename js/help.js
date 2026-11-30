@@ -128,7 +128,7 @@ const GUIDE_STEPS = [
   'ファイルをドラッグ＆ドロップするか「ファイルを開く」で読み込む（Office文書・PDFはMarkdownへ自動変換される。すでにMarkdownがあれば直接貼り付けてもよい）',
   '左側のMarkdownエディタで内容を確認・編集する',
   '右側の「文書」「スライド」タブを切り替えて、仕上がりを確認する',
-  '必要に応じて保存・コピー・HTML出力・印刷を行う',
+  '必要に応じて保存・コピー・Word出力・HTML出力・PPTX出力・印刷を行う',
   'スライドを人前で見せたい場合は「プレゼン」タブを参照する',
 ];
 
@@ -167,6 +167,7 @@ const PRESENTATION_NOTE_EXAMPLE = {
   code: '<!--\nここに発表時のメモを書く。\n発表者ビューに表示される。\n-->',
 };
 
+const PPTX_EXPORT_NOTE = 'スライドツールバーの「PPTX出力」（試験機能）で、PowerPointで編集できる.pptxファイルとして保存できる。文字・表は編集できる要素になり、スピーカーノートは発表者ノートへ引き継ぐ。Markdownが原本で、PPTXで編集した内容はMarkdownへ戻らない。見た目は完全には再現されない（入れ子のリスト・数式・テーマの装飾等）ため、出力後にPowerPointで確認する。';
 const HTML_EXPORT_NOTE = 'スライドツールバーの「HTML出力」で、Marp Coreを同梱せず、単体でスライドショーできるHTMLファイルとして保存できる。キーボード・クリックでのページ送り、全画面表示、印刷に対応する（発表者ビューなしの簡易版）。';
 
 let els = null; // { openBtn, overlay, dialog, closeBtn, tabButtons, panels, statusCallback }
@@ -296,6 +297,7 @@ function buildPresentationPanel() {
   wrap.appendChild(buildItem(PRESENTATION_NOTE_EXAMPLE));
 
   appendSection(wrap, 'HTML出力', ['help-guide__text', HTML_EXPORT_NOTE]);
+  appendSection(wrap, 'PPTX出力（試験機能）', ['help-guide__text', PPTX_EXPORT_NOTE]);
 
   return wrap;
 }

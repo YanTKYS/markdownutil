@@ -11,6 +11,7 @@ import * as presenter from './presenter.js';
 import * as help from './help.js';
 import { DOCUMENT_SAMPLE, SLIDE_SAMPLE } from './samples.js';
 import { buildDocxBlob, WordExportError } from './word-export.js';
+import { buildPptxBlob, PptxExportError } from './pptx-export.js';
 import { copyText, COPY_FAILED_MESSAGE } from './clipboard.js';
 import { downloadBlob, downloadTextFile } from './download.js';
 import { setTabSelected, bindTabArrowKeys } from './dom.js';
@@ -33,6 +34,7 @@ const slideToolbar = document.getElementById('slide-toolbar');
 const slideStatus = document.getElementById('slide-status');
 const slideThemeSelect = document.getElementById('slide-theme-select');
 const slideExportBtn = document.getElementById('slide-export-html-btn');
+const slideExportPptxBtn = document.getElementById('slide-export-pptx-btn');
 const slidePrintBtn = document.getElementById('slide-print-btn');
 const slidePresentBtn = document.getElementById('slide-present-btn');
 const slideFrame = document.getElementById('slide-frame');
@@ -66,6 +68,7 @@ const DEFAULT_SAVE_FILENAME = 'document.md';
 const state = {
   isConverting: false,
   isExportingWord: false,
+  isExportingPptx: false,
   saveFilename: DEFAULT_SAVE_FILENAME,
   mode: 'doc', // 'doc' | 'slide'
 };
@@ -410,6 +413,35 @@ function ensureSlidesReady() {
   return true;
 }
 
+async function exportPptx() {
+  if (state.isExportingPptx) return;
+  if (!ensureSlidesReady()) return;
+
+  // 押した時点のレンダリング結果・ノート・ファイル名をスナップショットする。変換は数秒かかるため、
+  // その間に編集・再描画されても、押した瞬間のスライドがその名前で保存されるようにする。
+  const payload = slidePreview.getRenderedPayload();
+  const notes = Array.from({ length: slidePreview.getSlideCount() }, (_, i) => slidePreview.getNoteForIndex(i));
+  const filename = `${saveFilenameBase()}.pptx`;
+
+  state.isExportingPptx = true;
+  slideExportPptxBtn.disabled = true;
+  setStatus('PPTXファイルを作成しています（試験機能）。完了するまでPPTX出力は押せません。', 'busy');
+  try {
+    const blob = await buildPptxBlob(payload, (index) => notes[index] || '');
+    downloadBlob(filename, blob);
+    setStatus(`${filename} を保存しました（試験機能のため、見た目が元のスライドと異なる場合があります）`, 'success');
+  } catch (error) {
+    logError(`exportPptx: ${filename} の生成・保存に失敗`, error);
+    const message = error instanceof PptxExportError
+      ? error.message
+      : 'PPTXファイルを作成できませんでした。もう一度お試しください。';
+    setStatus(message, 'error');
+  } finally {
+    state.isExportingPptx = false;
+    slideExportPptxBtn.disabled = false;
+  }
+}
+
 function setupSlideControls() {
   slidePreview.init(slideFrame);
   presenter.init({
@@ -455,6 +487,8 @@ function setupSlideControls() {
     }
     setStatus(`${title}.html を保存しました`, 'success');
   });
+
+  slideExportPptxBtn.addEventListener('click', exportPptx);
 
   slidePrintBtn.addEventListener('click', () => {
     if (!ensureSlidesReady()) return;

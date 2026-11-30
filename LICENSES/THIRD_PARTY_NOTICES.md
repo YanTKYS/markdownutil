@@ -138,6 +138,49 @@ Marp Core・Marpitと、`highlight.js`（コードのシンタックスハイラ
 9.7.1で記載していた`jszip` / `hash.js` / `xml` / `xml-js`とその推移依存（`pako`・`sax`等）は、
 9.16.2のバンドルには含まれないため、通知から外した（同梱していないライブラリの通知は不要）。
 
+## dom-to-pptx
+
+| 項目 | 内容 |
+| --- | --- |
+| ライブラリ名 | `dom-to-pptx` |
+| バージョン | 2.1.2 |
+| ライセンス | MIT License（Copyright (c) 2025 Atharva Dharmendra Jagtap and dom-to-pptx contributors） |
+| 入手元 | npm レジストリ: https://www.npmjs.com/package/dom-to-pptx （ソース: https://github.com/atharva9167j/dom-to-pptx） |
+| 利用目的 | レンダリング済みのMarpスライドを、PowerPointで編集できる.pptxへ変換するため（PPTX出力。試験機能） |
+| 配置場所 | `vendor/dom-to-pptx/`（npm配布物の`dist/dom-to-pptx.bundle.js`を改変せずに配置。SHA-256: `df8fca27232864a4ad01d7ad8a5be1e867ab26b9562a3e5e66c8429b644256d4`） |
+| ライセンス全文 | `vendor/dom-to-pptx/LICENSE`、`LICENSES/dom-to-pptx-LICENSE.txt`、`LICENSES/dom-to-pptx-dependencies/`（バンドルに含まれる依存ライブラリ分） |
+
+`dom-to-pptx.bundle.js`は、dom-to-pptx自身のビルド（rollup）で以下のライブラリを取り込んだ単一ファイルである。
+個別のファイルとしては配置していないが、ライセンス全文を`LICENSES/dom-to-pptx-dependencies/`に同梱している。
+2026-11-30に、バンドル内の著作権表示・バージョン表記と、同じnpm配布物の`dist/dom-to-pptx.mjs`の
+import文・依存関係（`esbuild`のmetafileで列挙）を照合して作成した。バージョンはバンドル内の表記を優先し、
+表記がないものは`dom-to-pptx@2.1.2`の依存指定（`^`付き）から解決される版である。
+
+| ライブラリ名 | バンドル内で確認した版 | ライセンス | 用途・備考 | ライセンス全文 |
+| --- | --- | --- | --- | --- |
+| `pptxgenjs` | 4.0.1 | MIT（OfficeGen由来部分を含む） | PPTXの生成 | `LICENSES/dom-to-pptx-dependencies/pptxgenjs-LICENSE.txt` |
+| `jszip`（配布ビルド`jszip.min.js`） | 3.10.1 | MIT（MIT / GPL-3.0のデュアルライセンスのうちMITを採用） | PPTX（ZIP）の生成・読み込み | `LICENSES/dom-to-pptx-dependencies/jszip-LICENSE.txt` |
+| `pako` | 2.x（dom-to-pptxが直接使用）、1.x（`jszip.min.js`に内包） | MIT AND Zlib | 圧縮・展開 | `LICENSES/dom-to-pptx-dependencies/pako-LICENSE.txt`（両版とも同じ全文） |
+| `lie` / `immediate` / `setimmediate` | `jszip.min.js`に内包 | MIT | Promise・非同期実行の互換処理 | `LICENSES/dom-to-pptx-dependencies/lie-LICENSE.txt`、`LICENSES/dom-to-pptx-dependencies/immediate-LICENSE.txt`、`LICENSES/dom-to-pptx-dependencies/setimmediate-LICENSE.txt` |
+| `html2canvas` | 1.4.1 | MIT | 疑似要素等の部分的な画像化 | `LICENSES/dom-to-pptx-dependencies/html2canvas-LICENSE.txt` |
+| `css-line-break` / `text-segmentation` / `utrie` / `base64-arraybuffer` | 2.1.0 / 1.0.3 / 1.0.2 / 1.0.2（`html2canvas`に内包） | MIT | 改行位置・文字分割の判定 | `LICENSES/dom-to-pptx-dependencies/`配下の同名`-LICENSE.txt` |
+| `tslib` | `html2canvas`・`pptxgenjs`のビルドに内包されたヘルパー | 0BSD | TypeScriptのヘルパー関数 | `LICENSES/dom-to-pptx-dependencies/tslib-LICENSE.txt` |
+| `opentype.js` | 2.x | MIT | フォント解析（フォント埋め込み用。MarkdownUtilでは無効化） | `LICENSES/dom-to-pptx-dependencies/opentype.js-LICENSE.txt` |
+| `fonteditor-core` | 2.x | MIT | フォント変換（同上） | `LICENSES/dom-to-pptx-dependencies/fonteditor-core-LICENSE.txt` |
+| `@xmldom/xmldom` | 0.8.x（`fonteditor-core`が使用） | MIT | XML解析 | `LICENSES/dom-to-pptx-dependencies/xmldom-LICENSE.txt` |
+| WOFF2（Google `woff2`・`brotli`をWebAssemblyへビルドしたもの。`fonteditor-core`が使用） | — | MIT | WOFF2フォントの変換（同上。base64のdata URIとして内包し、外部取得はしない） | `LICENSES/dom-to-pptx-dependencies/woff2-LICENSE.txt`、`LICENSES/dom-to-pptx-dependencies/brotli-LICENSE.txt` |
+| `rollup-plugin-polyfill-node` | 0.10.x（ビルド時にNode.js互換のコードを挿入） | MIT | `Buffer`・`process`のブラウザ向け互換コード | `LICENSES/dom-to-pptx-dependencies/rollup-plugin-polyfill-node-LICENSE.txt` |
+| `buffer`（feross）・`base64-js`・`ieee754` | 上記の互換コードに含まれる | MIT / MIT / BSD-3-Clause | `Buffer`の互換実装 | `LICENSES/dom-to-pptx-dependencies/buffer-LICENSE.txt`、`LICENSES/dom-to-pptx-dependencies/base64-js-LICENSE.txt`、`LICENSES/dom-to-pptx-dependencies/ieee754-LICENSE.txt` |
+| `process`（node-process） | 上記の互換コードに含まれる | MIT | `process`の互換実装 | `LICENSES/dom-to-pptx-dependencies/process-LICENSE.txt` |
+
+`dom-to-pptx`の`package.json`が依存に含める`puppeteer`・`@puppeteer/browsers`は、Node.js向けのCLI用で
+ブラウザ向けバンドルには含まれないため、通知の対象外とした。`pptxgenjs`の依存`image-size`・`https`も
+Node.js向けで、ブラウザ向けバンドルでは使用されない。
+
+MarkdownUtilでは、フォントの自動検出・埋め込み（`autoEmbedFonts`）を無効にして呼び出すため、
+`opentype.js`・`fonteditor-core`・WOFF2のコードは同梱されているが実行されず、フォントファイルの取得・
+PPTXへのフォント埋め込みは行わない。
+
 ## slide / iSlide との関係
 
 MarkdownUtilのスライドプレビュー機能は、[`slide`リポジトリ](https://github.com/YanTKYS/slide)の
