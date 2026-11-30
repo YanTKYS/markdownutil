@@ -5,7 +5,7 @@
       "id": "anydoc",
       "displayName": "AnyDoc WASM",
       "npmPackage": "@firecrawl/anydoc-wasm",
-      "version": "0.2.3",
+      "version": "0.2.5",
       "path": "vendor/anydoc",
       "license": "MIT",
       "purpose": "文書 → Markdown変換"
