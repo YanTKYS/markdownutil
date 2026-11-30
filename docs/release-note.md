@@ -3,6 +3,23 @@
 バージョンごとの変更点を新しい順に記載します。現在の機能・利用方法はREADMEと`docs/`配下、
 テスト手順は[`docs/TESTING.md`](TESTING.md)を参照してください。
 
+## v0.7.4
+
+同梱ライブラリの更新（UI・機能の追加なし）。
+
+- 同梱する`@firecrawl/anydoc-wasm`を0.2.3から0.2.5へ更新。ZIP処理ライブラリの更新（複数の脆弱性への対応）と、
+  CSV・XLSX・ODSの表見出し判定の改善を含む
+- スキャン画像だけのページ（文字情報を持たないページ）を含むPDFは、それまで該当ページだけが
+  黙って欠落していたが、変換エラー（`needsOcr`）として通知されるようになった。
+  `js/converter.js`で対象ページと総ページ数を示す日本語メッセージ
+  （例:「2〜3ページ目（全3ページ中）がスキャン画像のみで…OCR済みのPDFか、元の文書を開いてください」）を表示する。
+  OCR機能・外部サービス（Hosted OCR等）への送信は導入していない
+- 同梱する`docx`を9.7.1から9.16.2へ更新。`js/word-export.js`の変更は不要で、Word出力の仕様は従来どおり
+  （表のセル幅・既定スタイル・テーマが出力に追加される等、ライブラリ既定値の差のみ）。
+  9.15.0以降はZIP処理が`jszip`から`fflate`に変わったため、`LICENSES/THIRD_PARTY_NOTICES.md`と
+  `LICENSES/docx-dependencies/`を実際のバンドル内容（`fflate` / `nanoid` / `@oxc-project/runtime`）へ更新
+- `docs/formats.md`（PDF）・ヘルプのPDF注記・`docs/dependencies.md`（docx再バンドル後の確認方法）を更新
+
 ## v0.7.3
 
 Fluent 2（Microsoft）のデザイントークンの考え方を参考に、編集・プレビュー・出力操作の

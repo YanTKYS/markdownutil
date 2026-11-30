@@ -60,13 +60,21 @@ PowerPoint・レイアウトの複雑なPDFなど、プログラムで生成し�
 
 最新リリース分のみを記載します（過去分はGit履歴を参照）。
 
-- v0.7.3（Fluent 2に基づくUI/UX改善）
-  - `npm test`: 173件すべて成功
-  - Chromium（Playwright）で、上表の「変換」「編集・プレビュー」「保存・コピー」「Word出力」
-    「スライド」「スライド出力」「プレゼン」「ヘルプ」「キーボード・表示」「レイアウト」
-    「閉域条件」を確認し、問題なし。外部ホストへの通信は0件
-  - 未確認: Windows＋Edge/Chrome実機でのフォント表示（Segoe UI / Yu Gothic UI）。
-    Linux上ではフォールバックのフォントで確認した
+- v0.7.4（AnyDoc WASM 0.2.5・docx 9.16.2への更新）
+  - `npm test`: 180件すべて成功
+  - Chromium（Playwright）で、静的HTTPサーバ（`python3 -m http.server`）から配信して確認:
+    Word（.docx）・Excel（.xlsx）・CSV・テキストPDFがMarkdownへ変換されること、
+    スキャンページを含むPDF（2〜3ページ目が画像のみの3ページ）が
+    「2〜3ページ目（全3ページ中）がスキャン画像のみで…」のメッセージで表示されること、
+    日本語・見出し・箇条書き・表を含むMarkdownのWord出力（`.docx`のダウンロード）が成功すること。
+    外部ホストへの通信は0件
+  - 生成した`.docx`は、全パートがXMLとして正しく、9.7.1の出力と内容（見出し・段落・リスト・表・
+    コード・引用、Marpのfront matterとコメントの除去）が同じこと、AnyDocでMarkdownへ読み戻せること
+    を確認した
+  - 未確認: Firefox ESR・Edge/Chrome実機（Linux上のChromiumのみで確認）、実機のMicrosoft Wordでの
+    .docxの表示（Wordが無いため。表のセル幅・既定スタイル・テーマがライブラリ既定値で追加される差がある）、
+    IISでのMIME設定。実際の業務文書・実際のスキャンPDFでの確認は行っていない
+    （テスト用のPDFはプログラムで生成した画像のみのページ）
 
 ## IIS実機配置後の確認
 
