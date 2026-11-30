@@ -1,7 +1,7 @@
 {
   "name": "dom-to-pptx",
   "version": "2.1.2",
-  "description": "Browser bundle (dist/dom-to-pptx.bundle.js) of dom-to-pptx, vendored as-is from the npm package.",
+  "description": "Browser bundle (dist/dom-to-pptx.bundle.js) of dom-to-pptx from the npm package, with small MarkdownUtil patches applied by tools/patch-dom-to-pptx.mjs (marked [MarkdownUtil patch #41]).",
   "license": "MIT",
   "repository": {
     "type": "git",

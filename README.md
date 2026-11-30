@@ -80,7 +80,7 @@ IIS等の静的Webサーバの公開フォルダへ配置するだけで利用�
 
 ## ライセンス
 
-MarkdownUtil自身のコード（`index.html` / `js/` / `css/` / `test/`）および自作の文書（`README.md` /
+MarkdownUtil自身のコード（`index.html` / `js/` / `css/` / `test/` / `tools/`）および自作の文書（`README.md` /
 `docs/`）は、[MIT License](LICENSE)（Copyright (c) 2026 YanTKYS）のもとで公開しています。
 
 `vendor/`配下の同梱ライブラリ（AnyDoc WASM・markdown-it・Marp Core・docx・dom-to-pptx）と、そのバンドルに

@@ -102,15 +102,42 @@ npmパッケージの`dist/index.mjs`をエントリポイントとして`esbuil
 
 ### dom-to-pptx
 
-npm配布物のブラウザ向けバンドル（`dist/dom-to-pptx.bundle.js`、UMD形式・依存ライブラリ同梱済み）を
-**改変・再バンドルせず**`vendor/dom-to-pptx/dom-to-pptx.bundle.js`として配置し、
-`LICENSE`と、名前・バージョン・依存を残した`package.json`もあわせて置きます。
+npm配布物のブラウザ向けバンドル（`dist/dom-to-pptx.bundle.js`、UMD形式・依存ライブラリ同梱済み）に、
+**MarkdownUtil用の小さな修正**（後述）を当てたものを`vendor/dom-to-pptx/dom-to-pptx.bundle.js`として配置し
+（再バンドル・minifyはしない）、`LICENSE`と、名前・バージョン・依存を残した`package.json`もあわせて置きます。
 `js/pptx-export.js`がPPTX出力時に一時iframeの`<script>`として読み込むため、ESMへの変換は不要です。
 
 - 取得元: `https://registry.npmjs.org/dom-to-pptx/-/dom-to-pptx-<version>.tgz`
   （`npm pack dom-to-pptx@<version>`。`npm install`は`puppeteer`等のNode.js向け依存を取得するため不要）
 - 配置先: `vendor/dom-to-pptx/`
 - バージョン確認: `vendor/dom-to-pptx/package.json`の`version`
+
+#### MarkdownUtilの修正（v0.8.1、Issue #41）
+
+修正は[`tools/patch-dom-to-pptx.mjs`](../tools/patch-dom-to-pptx.mjs)にまとめてあり、npm配布物から
+次の手順で再現できます（元の配布物のSHA-256が想定と異なる場合・置換対象が見つからない場合は中止します）。
+
+```bash
+npm pack dom-to-pptx@2.1.2
+```
+
+```bash
+tar xzf dom-to-pptx-2.1.2.tgz
+```
+
+```bash
+node tools/patch-dom-to-pptx.mjs package/dist/dom-to-pptx.bundle.js vendor/dom-to-pptx/dom-to-pptx.bundle.js
+```
+
+| 修正 | 理由 |
+| --- | --- |
+| ブラウザ上で1行に収まっているテキストの図形に、余裕幅（文字の大きさ1字分と幅の6%の大きい方）を足す。余裕幅は、配置の向き（左揃えは右へ、右揃えは左へ、中央揃えは左右へ）に、スライドの余白の内側・枠や背景のある箱の内容領域・同じ行に並ぶブロック要素の手前までの範囲で足す | dom-to-pptxは図形の幅を「ブラウザで計測した文字列の幅」とほぼ同じにするため、PowerPointでわずかでも文字幅が大きいと、元は1行のテキスト（ヘッダー・フッター・ページ番号・幅がぎりぎりの本文等）が折り返していた |
+| 箇条書きの左内部余白から、記号用の段落インデント（20pt×縮尺）を差し引く | CSSのpadding-left（記号を置く領域を含む）を内部余白にしたうえで、さらに記号の幅だけ段落インデントを取っており、本文が記号の幅だけ右へずれ、有効な文字幅も同じだけ狭くなっていた |
+
+元から複数行のテキスト・明示的な改行・表・背景や枠線のある図形・回転した図形・折り返し無効の要素は変更しません。
+修正箇所には`[MarkdownUtil patch #41]`の目印があり、`test/pptx-export.test.js`が修正の当て忘れを検知します。
+dom-to-pptxを更新する場合は、新しい版で同じ修正が必要か確認し、必要なら`tools/patch-dom-to-pptx.mjs`の
+想定SHA-256・置換対象を更新してから当て直してください。
 
 更新時は、バンドルに含まれる依存ライブラリ（`pptxgenjs`・`jszip`・`html2canvas`等）を
 [`LICENSES/THIRD_PARTY_NOTICES.md`](../LICENSES/THIRD_PARTY_NOTICES.md)の一覧と照合してください。
