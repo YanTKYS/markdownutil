@@ -20,6 +20,7 @@ import { ConversionError, convertToMarkdown, preload } from '../js/converter.js'
 import { buildDocxBlob } from '../js/word-export.js';
 import { createMarkdownIt } from '../js/markdown-engine.js';
 import { buildZip } from './helpers/zip-write.js';
+import { buildPdf } from './helpers/pdf-write.js';
 
 /** file:URLだけをディスク読み込みへ振り替える（wasmのfetchを成立させるため）。 */
 function installWasmFetch() {
@@ -121,6 +122,34 @@ test('壊れたdocxはmalformedのConversionErrorになる', async () => {
   assert.equal(error.code, 'malformed');
   assert.equal(error.message, 'ファイルが破損しているか、読み取れない構造のため変換できません。元のアプリで保存し直したファイルを開いてください。');
   assert.ok(error.cause, 'AnyDoc側のエラーを原因として保持していない');
+});
+
+test('pdf: テキストのPDFはMarkdownへ変換できる', async () => {
+  ensureWasmFetch();
+  const converted = await convertToMarkdown(fileOf('text.pdf', buildPdf(['text'])));
+
+  assert.match(converted, /Hello text page/);
+});
+
+test('pdf: スキャンページを含むとneedsOcrのConversionErrorになり、対象ページを案内する', async () => {
+  ensureWasmFetch();
+  const error = await convertToMarkdown(fileOf('scan.pdf', buildPdf(['text', 'image', 'image']))).catch((e) => e);
+
+  assert.ok(error instanceof ConversionError);
+  assert.equal(error.code, 'needsOcr');
+  assert.deepEqual(error.cause.pages, [2, 3]);
+  assert.equal(
+    error.message,
+    'このPDFは、2〜3ページ目（全3ページ中）がスキャン画像のみで文字として読み取れないため変換できません（OCRには対応していません）。OCR済みのPDFか、元の文書を開いてください。',
+  );
+});
+
+test('pdf: 全ページがスキャンの場合もneedsOcrで、単独ページはそのページ番号を示す', async () => {
+  ensureWasmFetch();
+  const error = await convertToMarkdown(fileOf('scan.pdf', buildPdf(['image']))).catch((e) => e);
+
+  assert.equal(error.code, 'needsOcr');
+  assert.match(error.message, /1ページ目（全1ページ中）/);
 });
 
 test('ファイルの読み込みに失敗した場合はreadFailedのConversionErrorになる', async () => {

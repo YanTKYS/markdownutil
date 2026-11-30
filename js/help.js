@@ -133,7 +133,7 @@ const GUIDE_STEPS = [
 ];
 
 const GUIDE_FILE_TYPES = 'Word／Excel／PowerPoint／PDF／CSV／RTF／OpenDocument（.odt/.ods/.odp）／EPUB／Markdown（.md, .txt）など、代表的な形式に対応する（実際に変換できるかどうかは読み込み時にAnyDocが判定する）。';
-const GUIDE_FILE_NOTE = '画像だけをスキャンしたPDF（文字情報を持たないPDF）は、文字として読み取れないためMarkdownへ変換できない場合がある。その場合は元文書やOCR済みのファイルを利用する。';
+const GUIDE_FILE_NOTE = 'スキャンしたページ（文字情報を持たないページ）を含むPDFは、文字として読み取れないため、一部だけが変換されることはなくエラーになる（対象ページが表示される）。その場合は元文書やOCR済みのPDFを利用する。';
 
 const GUIDE_DOC_VS_SLIDE = [
   { term: '「文書」タブ', desc: '同じMarkdownを、見出し・箇条書き・表などを整形した「読み物」として表示する。' },

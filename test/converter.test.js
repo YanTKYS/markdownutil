@@ -110,7 +110,7 @@ test('vendor/anydoc: converter.jsが使うAPIをTypeScript定義が公開して�
   assert.match(types, /export function formatFromPath\(/);
   assert.match(types, /export function toMarkdownBytes\(/);
   // converter.jsのmessageForError()が分岐しているエラーコード。
-  for (const code of ['encrypted', 'unsupported', 'malformed', 'resourceLimit', 'missingPart']) {
+  for (const code of ['encrypted', 'unsupported', 'malformed', 'resourceLimit', 'missingPart', 'needsOcr']) {
     assert.match(types, new RegExp(`'${code}'`), `ConvertErrorCodeに${code}が無い`);
   }
 });

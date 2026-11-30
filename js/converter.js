@@ -68,6 +68,35 @@ export function isTextFile(filename) {
   return TEXT_EXTENSIONS.includes(getExtension(filename));
 }
 
+// 連続するページ番号を「2〜4, 7」のようにまとめる。ページが多い場合は先頭の一部だけを示す。
+const MAX_PAGE_RANGES = 10;
+
+function formatPageRanges(pages) {
+  const sorted = [...new Set(pages.filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
+  const ranges = [];
+  for (const n of sorted) {
+    const last = ranges[ranges.length - 1];
+    if (last && n === last[1] + 1) last[1] = n;
+    else ranges.push([n, n]);
+  }
+  const text = ranges
+    .slice(0, MAX_PAGE_RANGES)
+    .map(([from, to]) => (from === to ? `${from}` : `${from}〜${to}`))
+    .join(', ');
+  return ranges.length > MAX_PAGE_RANGES ? `${text} ほか` : text;
+}
+
+// AnyDoc 0.2.4以降、スキャン等でテキストを取得できないページを含むPDFは、そのページだけ
+// 黙って欠落させず`needsOcr`で通知される。`pages`は対象ページ（1始まり）、`pageCount`は総ページ数。
+function messageForNeedsOcr(error) {
+  const pages = Array.isArray(error.pages) ? formatPageRanges(error.pages) : '';
+  const pageCount = Number.isInteger(error.pageCount) && error.pageCount > 0 ? error.pageCount : 0;
+  const target = pages
+    ? `${pages}ページ目${pageCount ? `（全${pageCount}ページ中）` : ''}`
+    : '一部のページ';
+  return `このPDFは、${target}がスキャン画像のみで文字として読み取れないため変換できません（OCRには対応していません）。OCR済みのPDFか、元の文書を開いてください。`;
+}
+
 function messageForError(error) {
   const code = error && error.code;
   const rawMessage = (error && error.message) || '';
@@ -75,6 +104,8 @@ function messageForError(error) {
   switch (code) {
     case 'encrypted':
       return 'このファイルはパスワード保護されているため変換できません。保護を解除してから開いてください。';
+    case 'needsOcr':
+      return messageForNeedsOcr(error);
     case 'unsupported':
       if (/scanned/i.test(rawMessage) || /ocr/i.test(rawMessage)) {
         return 'このPDFからテキストを取得できませんでした（スキャンPDFは非対応）。OCR済みのファイルか元の文書を開いてください。';

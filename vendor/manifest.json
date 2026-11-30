@@ -5,7 +5,7 @@
       "id": "anydoc",
       "displayName": "AnyDoc WASM",
       "npmPackage": "@firecrawl/anydoc-wasm",
-      "version": "0.2.3",
+      "version": "0.2.5",
       "path": "vendor/anydoc",
       "license": "MIT",
       "purpose": "文書 → Markdown変換"
@@ -32,7 +32,7 @@
       "id": "docx",
       "displayName": "docx",
       "npmPackage": "docx",
-      "version": "9.7.1",
+      "version": "9.16.2",
       "path": "vendor/docx",
       "license": "MIT",
       "purpose": "Word出力"

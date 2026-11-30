@@ -49,10 +49,10 @@ AnyDoc WASM経由でMarkdownへ変換します。`.md` / `.markdown` / `.txt` �
 
 | ライブラリ | バージョン | 用途 |
 | --- | --- | --- |
-| AnyDoc WASM | 0.2.3 | 文書 → Markdown変換 |
+| AnyDoc WASM | 0.2.5 | 文書 → Markdown変換 |
 | markdown-it | 15.0.0 | Markdownプレビュー |
 | Marp Core | 4.4.0 | スライド表示 |
-| docx | 9.7.1 | Word出力 |
+| docx | 9.16.2 | Word出力 |
 
 いずれもMIT Licenseで、CDNや実行時のダウンロードには依存せず`vendor/`配下に実体を
 同梱しています。同梱バージョンの正本は[`vendor/manifest.json`](vendor/manifest.json)です。

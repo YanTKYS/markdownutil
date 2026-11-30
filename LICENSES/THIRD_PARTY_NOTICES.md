@@ -15,7 +15,7 @@ Copyright (c) 2026 YanTKYS）が適用されます。ただし`vendor/`配下の
 | 項目 | 内容 |
 | --- | --- |
 | ライブラリ名 | `@firecrawl/anydoc-wasm`（[anydoc](https://github.com/firecrawl/anydoc) のWebAssembly版） |
-| バージョン | 0.2.3 |
+| バージョン | 0.2.5 |
 | ライセンス | MIT License（Copyright (c) 2026 Sideguide Technologies Inc.） |
 | 入手元 | npm レジストリ: https://www.npmjs.com/package/@firecrawl/anydoc-wasm （ソース: https://github.com/firecrawl/anydoc） |
 | 利用目的 | Word / Excel / PowerPoint / PDF / CSV / RTF / OpenDocument / EPUB 等の文書をブラウザ内でMarkdownへ変換するため |
@@ -115,41 +115,28 @@ Marp Core・Marpitと、`highlight.js`（コードのシンタックスハイラ
 | 項目 | 内容 |
 | --- | --- |
 | ライブラリ名 | `docx` |
-| バージョン | 9.7.1 |
+| バージョン | 9.16.2 |
 | ライセンス | MIT License（Copyright (c) 2016 Dolan） |
 | 入手元 | npm レジストリ: https://www.npmjs.com/package/docx （ソース: https://github.com/dolanmiu/docx、ドキュメント: https://docx.js.org） |
 | 利用目的 | 現在のMarkdownをMicrosoft Word形式（.docx）としてブラウザ内で生成するため |
 | 配置場所 | `vendor/docx/`（npmパッケージの`dist/index.mjs`を`esbuild`でブラウザ向けESM単一ファイルへ再バンドル・minifyした`docx.esm.min.mjs`） |
 | ライセンス全文 | `vendor/docx/LICENSE`、`LICENSES/docx-dependencies/`（同梱している依存ライブラリ分） |
 
-`docx`は内部で以下のライブラリをバンドルしている（`docx`自身のpackage.jsonが宣言する直接依存）。
-いずれも`vendor/docx/docx.esm.min.mjs`に含まれており、個別のファイルとしては配置していないが、
+`docx@9.16.2`の配布物（`dist/index.mjs`）は、以下のライブラリを取り込み済みで、
+`vendor/docx/docx.esm.min.mjs`に含まれている。個別のファイルとしては配置していないが、
 ライセンス全文を`LICENSES/docx-dependencies/`に同梱している。
 
-| ライブラリ名 | ライセンス | ライセンス全文 |
-| --- | --- | --- |
-| `jszip` | MIT（デュアルライセンスのうちMITを採用） | `LICENSES/docx-dependencies/jszip-LICENSE.txt` |
-| `nanoid` | MIT | `LICENSES/docx-dependencies/nanoid-LICENSE.txt` |
-| `hash.js` | MIT | `LICENSES/docx-dependencies/hash.js-LICENSE.txt` |
-| `xml` | MIT | `LICENSES/docx-dependencies/xml-LICENSE.txt` |
-| `xml-js` | MIT | `LICENSES/docx-dependencies/xml-js-LICENSE.txt` |
+| ライブラリ名 | ライセンス | 用途・備考 | ライセンス全文 |
+| --- | --- | --- | --- |
+| `fflate` | MIT | .docx（ZIP）の生成・読み込み。9.15.0で`jszip`から置き換わった | `LICENSES/docx-dependencies/fflate-LICENSE.txt` |
+| `nanoid` | MIT | 一意IDの生成（`non-secure` / `url-alphabet`のみ） | `LICENSES/docx-dependencies/nanoid-LICENSE.txt` |
+| `@oxc-project/runtime` | MIT | トランスパイル用のヘルパー関数（docxのビルド時にdistへ取り込み済み） | `LICENSES/docx-dependencies/oxc-project-runtime-LICENSE.txt` |
 
-上記の直接依存がさらに読み込むライブラリも、`docx@9.7.1`の配布物（`dist/index.mjs`）の時点で取り込まれており、
-`vendor/docx/docx.esm.min.mjs`に含まれている。ライセンス全文を`LICENSES/docx-dependencies/`に同梱している。
-
-| ライブラリ名 | ライセンス | ライセンス全文 |
-| --- | --- | --- |
-| `pako`（`jszip`が使用） | MIT AND Zlib | `LICENSES/docx-dependencies/pako-LICENSE.txt` |
-| `lie`（`jszip`が使用） | MIT | `LICENSES/docx-dependencies/lie-LICENSE.txt` |
-| `immediate`（`lie`が使用） | MIT | `LICENSES/docx-dependencies/immediate-LICENSE.txt` |
-| `setimmediate`（`jszip`が使用） | MIT | `LICENSES/docx-dependencies/setimmediate-LICENSE.txt` |
-| `readable-stream`（`jszip`が使用。2.x） | MIT（Node.js由来部分を含む） | `LICENSES/docx-dependencies/readable-stream-LICENSE.txt` |
-| `core-util-is` / `inherits` / `isarray` / `process-nextick-args` / `safe-buffer` / `string_decoder` / `util-deprecate`（`readable-stream`等が使用） | MIT（`inherits`はISC） | `LICENSES/docx-dependencies/`配下の同名`-LICENSE.txt` |
-| `minimalistic-assert`（`hash.js`が使用） | ISC | `LICENSES/docx-dependencies/minimalistic-assert-LICENSE.txt` |
-| `sax`（`xml-js`が使用） | ISC（1.4.1以前）またはBlue Oak Model License 1.0.0（1.4.2以降） | `LICENSES/docx-dependencies/sax-LICENSE.txt`（両方の全文を収録） |
-
-`isarray`は配布物に独立したライセンスファイルがないため、READMEに記載されたMIT Licenseの全文を
-`isarray-LICENSE.txt`として収録している。`pako`のZlibライセンスは`pako-LICENSE.txt`に含まれる。
+2026-11-30に、`docx@9.16.2`のnpm配布物を`esbuild`でバンドルし直し、配布物（`dist/index.mjs`）内の
+取り込み元の記録（`// node_modules/...`コメント）と、実体の`vendor/docx/docx.esm.min.mjs`内の
+識別文字列（`fflate`のエラーメッセージ、`nanoid`の文字集合）で照合して作成した。
+9.7.1で記載していた`jszip` / `hash.js` / `xml` / `xml-js`とその推移依存（`pako`・`sax`等）は、
+9.16.2のバンドルには含まれないため、通知から外した（同梱していないライブラリの通知は不要）。
 
 ## slide / iSlide との関係
 
