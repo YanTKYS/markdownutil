@@ -143,3 +143,92 @@ test('tools/patch-dom-to-pptx.mjs: 置換対象が見つからない配布物に
 
   assert.throws(() => patchBundle('別の内容'), /置換対象が0箇所/);
 });
+
+/* ---- 同梱バンドルに出力された補助関数そのものの動作（#41 レビュー指摘: エスケープ消失の検知） ---- */
+
+const XHTML = 'http://www.w3.org/1999/xhtml';
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** vendorのバンドルから、MarkdownUtilが追加した補助関数を取り出して模擬DOMの上で使えるようにする。 */
+function loadBundleHelpers() {
+  const bundle = readFileSync(new URL('../vendor/dom-to-pptx/dom-to-pptx.bundle.js', import.meta.url), 'utf8');
+  const start = bundle.indexOf('// [MarkdownUtil patch #41] ここから');
+  const end = bundle.indexOf('// [MarkdownUtil patch #41] ここまで');
+  assert.ok(start >= 0 && end > start, '補助関数の範囲が見つからない');
+  const styles = new Map();
+  const win = { getComputedStyle: (el) => styles.get(el) };
+  const factory = new Function('window', 'document', 'PX_TO_INCH',
+    `${bundle.slice(start, end)}\nreturn { mdutilIsDecorated, mdutilGrowBounds, mdutilApplySlack };`);
+  return { ...factory(win, {}, 1 / 96), styles };
+}
+
+function el(helpers, { tag = 'div', ns = XHTML, rect, style = {}, parent = null }) {
+  const node = { tagName: tag.toUpperCase(), namespaceURI: ns, parentElement: parent, children: [], offsetParent: null,
+    getBoundingClientRect: () => ({ ...rect, width: rect.right - rect.left, height: rect.bottom - rect.top }) };
+  if (parent) parent.children.push(node);
+  helpers.styles.set(node, {
+    display: 'block', position: 'static', backgroundImage: 'none', backgroundColor: 'rgba(0, 0, 0, 0)',
+    borderTopWidth: '0px', borderRightWidth: '0px', borderBottomWidth: '0px', borderLeftWidth: '0px',
+    borderTopStyle: 'none', borderRightStyle: 'none', borderBottomStyle: 'none', borderLeftStyle: 'none',
+    overflowX: 'visible', paddingLeft: '0px', paddingRight: '0px', ...style,
+  });
+  return node;
+}
+
+/** スライド（foreignObject直下のsection、幅1280px）を作る。 */
+function slide(helpers) {
+  const fo = el(helpers, { tag: 'foreignObject', ns: SVG, rect: { left: 0, right: 1280, top: 0, bottom: 720 } });
+  return el(helpers, { tag: 'section', parent: fo, rect: { left: 0, right: 1280, top: 0, bottom: 720 } });
+}
+
+/** 幅300px・文字の大きさ30pxの1行の文字枠に余裕幅を足し、結果の幅（px）を返す。 */
+function widenedWidth(helpers, textNode, box) {
+  const options = { x: box.left / 96, y: box.top / 96, w: (box.right - box.left) / 96, h: (box.bottom - box.top) / 96 };
+  const config = { scale: 1, offX: 0, offY: 0, rootX: 0, rootY: 0 };
+  const bounds = helpers.mdutilGrowBounds(textNode, true, { ...box, width: box.right - box.left, height: box.bottom - box.top });
+  helpers.mdutilApplySlack(options, { ...box, width: box.right - box.left }, bounds, 30, config);
+  return Math.round(options.w * 96 * 10) / 10;
+}
+
+test('補助関数: 計算後の透明色（rgba(0, 0, 0, 0)・transparent）は装飾として扱わない', () => {
+  const helpers = loadBundleHelpers();
+  const style = (s) => ({ backgroundImage: 'none', backgroundColor: 'rgba(0, 0, 0, 0)', overflowX: 'visible', display: 'block',
+    borderTopWidth: '0px', borderRightWidth: '0px', borderBottomWidth: '0px', borderLeftWidth: '0px', ...s });
+
+  assert.equal(helpers.mdutilIsDecorated(style({})), false);
+  assert.equal(helpers.mdutilIsDecorated(style({ backgroundColor: 'transparent' })), false);
+  assert.equal(helpers.mdutilIsDecorated(style({ backgroundColor: 'rgba(255, 255, 255, 0)' })), false);
+  assert.equal(helpers.mdutilIsDecorated(style({ backgroundColor: 'rgb(255, 255, 255)' })), true);
+  assert.equal(helpers.mdutilIsDecorated(style({ backgroundColor: 'rgba(0, 0, 0, 0.5)' })), true);
+  assert.equal(helpers.mdutilIsDecorated(style({ borderLeftWidth: '4px', borderLeftStyle: 'solid' })), true);
+});
+
+test('補助関数: 透明な中間の箱は越えて、外側の境界まで余裕幅を確保する', () => {
+  const helpers = loadBundleHelpers();
+  const section = slide(helpers);
+  const wrapper = el(helpers, { parent: section, rect: { left: 70, right: 370, top: 100, bottom: 140 } });
+  const p = el(helpers, { tag: 'p', parent: wrapper, rect: { left: 70, right: 370, top: 100, bottom: 140 } });
+  const text = { nodeType: 3, parentElement: p };
+
+  // 余裕幅 = max(文字1字分 30px, 幅の6% 18px) = 30px
+  assert.equal(widenedWidth(helpers, text, { left: 70, right: 370, top: 100, bottom: 140 }), 330);
+});
+
+test('補助関数: 背景のある箱の中では、その内容領域を越えて広げない', () => {
+  const helpers = loadBundleHelpers();
+  const section = slide(helpers);
+  const card = el(helpers, { parent: section, rect: { left: 70, right: 380, top: 100, bottom: 140 },
+    style: { backgroundColor: 'rgb(240, 240, 240)' } });
+  const p = el(helpers, { tag: 'p', parent: card, rect: { left: 70, right: 370, top: 100, bottom: 140 } });
+
+  assert.equal(widenedWidth(helpers, { nodeType: 3, parentElement: p }, { left: 70, right: 370, top: 100, bottom: 140 }), 310);
+});
+
+test('補助関数: 同じ行に並ぶブロック（2列の配置）の手前までしか広げない', () => {
+  const helpers = loadBundleHelpers();
+  const section = slide(helpers);
+  const left = el(helpers, { tag: 'p', parent: section, rect: { left: 70, right: 330, top: 100, bottom: 140 } });
+  el(helpers, { tag: 'p', parent: section, rect: { left: 380, right: 640, top: 100, bottom: 140 } });
+
+  assert.equal(widenedWidth(helpers, { nodeType: 3, parentElement: left }, { left: 70, right: 370, top: 100, bottom: 140 }), 310);
+});

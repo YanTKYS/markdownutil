@@ -60922,7 +60922,9 @@ ${polygons}
   }
 
   function mdutilIsDecorated(style) {
-    const hasBg = style.backgroundImage !== 'none' || !/rgba(0, 0, 0, 0)|transparent/.test(style.backgroundColor);
+    // 計算後の透明色は rgba(0, 0, 0, 0) / transparent。アルファが0の色は背景なしとみなす。
+    const hasBg = (!!style.backgroundImage && style.backgroundImage !== 'none')
+      || !/^(transparent|rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0(\.0+)?\s*\))$/.test(style.backgroundColor);
     const hasBorder = ['Top', 'Right', 'Bottom', 'Left'].some((side) => (parseFloat(style['border' + side + 'Width']) || 0) > 0
       && style['border' + side + 'Style'] !== 'none');
     return hasBg || hasBorder || style.overflowX !== 'visible' || style.display === 'table-cell';

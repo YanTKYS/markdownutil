@@ -67,3 +67,13 @@ section { font-family: "Meiryo", "IPAGothic", sans-serif; }
 ## 文書で指定したフォント
 
 このスライドはMarkdownのCSSでフォントを指定しています。
+
+---
+
+<style scoped>
+section { font-family: "BIZ UDGothic", "WenQuanYi Zen Hei Mono", sans-serif; }
+</style>
+
+## 全角幅が一定の日本語フォント
+
+等幅の日本語フォントを指定したスライドです。

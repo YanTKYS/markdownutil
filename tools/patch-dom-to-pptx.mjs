@@ -22,7 +22,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const EXPECTED_SHA256 = 'df8fca27232864a4ad01d7ad8a5be1e867ab26b9562a3e5e66c8429b644256d4';
 export const PATCH_MARKER = '[MarkdownUtil patch #41]';
 
-const HELPERS = `
+// String.raw: ヘルパー内の正規表現のエスケープ（\( 等）をそのまま出力するため（#41 レビュー指摘）。
+const HELPERS = String.raw`
   // ${PATCH_MARKER} ここから: MarkdownUtilが追加した補助関数（tools/patch-dom-to-pptx.mjs）
   // ブラウザ上で1行に収まっているテキストの図形に、描画差を吸収する余裕幅を足す。
   function mdutilCountLines(target) {
@@ -45,7 +46,9 @@ const HELPERS = `
   }
 
   function mdutilIsDecorated(style) {
-    const hasBg = style.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|transparent/.test(style.backgroundColor);
+    // 計算後の透明色は rgba(0, 0, 0, 0) / transparent。アルファが0の色は背景なしとみなす。
+    const hasBg = (!!style.backgroundImage && style.backgroundImage !== 'none')
+      || !/^(transparent|rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0(\.0+)?\s*\))$/.test(style.backgroundColor);
     const hasBorder = ['Top', 'Right', 'Bottom', 'Left'].some((side) => (parseFloat(style['border' + side + 'Width']) || 0) > 0
       && style['border' + side + 'Style'] !== 'none');
     return hasBg || hasBorder || style.overflowX !== 'visible' || style.display === 'table-cell';

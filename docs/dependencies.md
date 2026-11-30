@@ -135,7 +135,9 @@ node tools/patch-dom-to-pptx.mjs package/dist/dom-to-pptx.bundle.js vendor/dom-t
 | 箇条書きの左内部余白から、記号用の段落インデント（20pt×縮尺）を差し引く | CSSのpadding-left（記号を置く領域を含む）を内部余白にしたうえで、さらに記号の幅だけ段落インデントを取っており、本文が記号の幅だけ右へずれ、有効な文字幅も同じだけ狭くなっていた |
 
 元から複数行のテキスト・明示的な改行・表・背景や枠線のある図形・回転した図形・折り返し無効の要素は変更しません。
-修正箇所には`[MarkdownUtil patch #41]`の目印があり、`test/pptx-export.test.js`が修正の当て忘れを検知します。
+修正箇所には`[MarkdownUtil patch #41]`の目印があり、`test/pptx-export.test.js`が修正の当て忘れと、
+バンドルに出力された補助関数そのものの動作（透明色の判定・余裕幅を足す範囲）を検証します。
+補助関数は`String.raw`のテンプレートで出力するため、正規表現のエスケープ（`\(`等）はそのまま保たれます。
 dom-to-pptxを更新する場合は、新しい版で同じ修正が必要か確認し、必要なら`tools/patch-dom-to-pptx.mjs`の
 想定SHA-256・置換対象を更新してから当て直してください。
 

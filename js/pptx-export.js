@@ -65,35 +65,71 @@ export function chooseExportFont(families, need, probe) {
   return fallbacks.find(usable) || null;
 }
 
-/** iframe内のcanvasで、フォントの有無・日本語の字形の有無を調べる。 */
-function createFontProbe(doc) {
+// フォントの有無・字形の有無を調べるための「空フォント」（740バイト。tools/make-probe-font.py で生成）。
+// 基本ラテン・ラテン拡張・CJK記号・かな・漢字・全角形の全文字を、幅0の空の字形1つへ割り当てている。
+// 「"調べるフォント", MdutilProbeBlank」で文字列を計測すると、調べるフォントがその文字の字形を持つ場合だけ
+// 幅が0より大きくなる（持たない文字は空フォントが受け止め、ブラウザの代替フォントへ進まない）。
+// 文字幅の違いで判定しないため、全角幅が一定の日本語フォント（等幅の日本語フォント等）も正しく判定できる。
+const PROBE_FONT_FAMILY = 'MdutilProbeBlank';
+const PROBE_FONT_BASE64 = 'AAEAAAAKAIAAAwAgT1MvMkUAQlMAAAEoAAAAYGNtYXAAIch0AAABkAAAAKBnbHlmAAAAAAAAAjgAAAABaGVhZF8WQOAAAACsAAAANmhoZWEDIf86AAAA5AAAACRobXR4AAAAAAAAAYgAAAAGbG9jYQAAAAAAAAIwAAAABm1heHAAAwACAAABCAAAACBuYW1l1KsZvAAAAjwAAAB7cG9zdG1nc80AAAK4AAAALAABAAAAAQAA0rjp8V8PPPUAAwPoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwACAAAAAAAAAAEAAAMg/zgAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAEAAAACAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwAAAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAPz8/PwAAACD/7wMgAAAAAAMgAMgAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAMAAAADAAAAHAADAAEAAAAcAAMACgAAADwABAAgAAAABAAEAAEAAAAg//8AAAAg////4QABAAAAAAANAAAAAABkAAAAAAAAAAcAAAAgAAAAfgAAAAEAAACgAAACTwAAAAEAADAAAAAw/wAAAAEAADQAAABNvwAAAAEAAE4AAACf/wAAAAEAAPkAAAD6/wAAAAEAAP8AAAD/7wAAAAEAAAAAAAAAAAAAAAAAAAAEADYAAQAAAAAAAQAQAAAAAQAAAAAAAgAHABAAAwABBAkAAQAgABcAAwABBAkAAgAOADdNZHV0aWxQcm9iZUJsYW5rUmVndWxhcgBNAGQAdQB0AGkAbABQAHIAbwBiAGUAQgBsAGEAbgBrAFIAZQBnAHUAbABhAHIAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAQIFYmxhbms=';
+
+/**
+ * iframe内のcanvasで、フォントの有無・日本語の字形の有無を調べる。
+ * 空フォントを読み込めない場合は文字幅の差で推定するが、差が無いだけでは「日本語の字形が無い」と
+ * 断定しない（等幅の日本語フォントを誤って除外しないため）。
+ */
+export async function createFontProbe(win) {
+  const doc = win.document;
   const ctx = doc.createElement('canvas').getContext('2d');
   const LATIN = 'mmmmmmmmmmlliiWWW0123456789';
   const JAPANESE = '永あア漢字試験手続';
-  const cache = new Map();
   const width = (family, text) => {
     ctx.font = `72px ${family}`;
     return ctx.measureText(text).width;
   };
-  // 指定したフォントが無ければ、後ろの総称フォントで描画されて幅が一致する。
-  const differs = (name, text) => ['monospace', 'serif', 'sans-serif']
-    .some((generic) => Math.abs(width(`"${name}", ${generic}`, text) - width(generic, text)) > 0.01);
+  const cache = new Map();
   const memo = (key, fn) => {
     if (!cache.has(key)) cache.set(key, fn());
     return cache.get(key);
   };
+
+  let blankReady = false;
+  try {
+    const face = new win.FontFace(PROBE_FONT_FAMILY, `url(data:font/ttf;base64,${PROBE_FONT_BASE64})`);
+    await face.load();
+    doc.fonts.add(face);
+    blankReady = width(PROBE_FONT_FAMILY, LATIN + JAPANESE) === 0;
+  } catch {
+    blankReady = false;
+  }
+
+  if (blankReady) {
+    const covers = (name, text) => width(`"${name}", ${PROBE_FONT_FAMILY}`, text) > 0;
+    return {
+      mode: 'glyph',
+      installed: (name) => memo(`i:${name}`, () => covers(name, LATIN) || covers(name, JAPANESE)),
+      hasJapanese: (name) => memo(`j:${name}`, () => covers(name, JAPANESE)),
+    };
+  }
+
+  // 予備: 指定したフォントが無ければ後ろの総称フォントで描画され、幅が一致する。
+  const differs = (name, text) => ['monospace', 'serif', 'sans-serif']
+    .some((generic) => Math.abs(width(`"${name}", ${generic}`, text) - width(generic, text)) > 0.01);
   return {
+    mode: 'width',
     installed: (name) => memo(`i:${name}`, () => differs(name, LATIN) || differs(name, JAPANESE)),
-    hasJapanese: (name) => memo(`j:${name}`, () => differs(name, JAPANESE)),
+    // 幅が同じでも字形を持つ場合がある（総称フォントの代替先そのもの・等幅の日本語フォント）ため、
+    // この方式では除外しない。
+    hasJapanese: () => true,
   };
 }
 
 /**
  * 変換対象の全要素へ、選んだフォントを1つだけ指定し直す（出力専用の文書だけを変更する）。
  */
-export function resolveExportFonts(win, roots) {
+export async function resolveExportFonts(win, roots) {
   if (!ctxAvailable(win)) return;
-  const probe = createFontProbe(win.document);
+  const probe = await createFontProbe(win);
   for (const root of roots) {
     for (const el of [root, ...root.querySelectorAll('*')]) {
       if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue; // 数式のSVG等は対象外
@@ -306,7 +342,7 @@ export async function buildPptxBlob(payload, getNote) {
       throw new PptxExportError('表示できるスライドがありません。Markdownを入力してください。');
     }
     hideImagePseudoElements(win, sections);
-    resolveExportFonts(win, sections);
+    await resolveExportFonts(win, sections);
     sections.forEach((section, index) => attachNote(section, getNote ? getNote(index) : ''));
 
     const size = slideSizeOf(payload.html);
