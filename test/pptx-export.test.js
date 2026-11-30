@@ -7,7 +7,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 
-import { buildExportDocument, slideSizeOf } from '../js/pptx-export.js';
+import {
+  buildExportDocument,
+  chooseExportFont,
+  FALLBACK_MONO_FAMILIES,
+  FALLBACK_SANS_FAMILIES,
+  parseFontFamilies,
+  slideSizeOf,
+} from '../js/pptx-export.js';
 
 const SVG_169 = '<div class="marpit"><svg data-marpit-svg="" viewBox="0 0 1280 720"><foreignObject width="1280" height="720"><section id="1"><h1>題名</h1></section></foreignObject></svg></div>';
 
@@ -42,10 +49,11 @@ test('buildExportDocument: テーマCSS内の</style>で<style>を抜け出さ�
   assert.ok(!doc.includes('</style><script>alert(1)'));
 });
 
-test('buildExportDocument: フォントを游ゴシックに統一し、変換できない装飾を外すCSSを含む', () => {
+test('buildExportDocument: 変換できない装飾を外すCSSを含み、フォントは一律に上書きしない', () => {
   const doc = buildExportDocument({ html: SVG_169, css: '' });
 
-  assert.match(doc, /font-family: "Yu Gothic"/);
+  // v0.8.0では游ゴシックを!importantで一律指定していたため、MarkdownのCSSのフォント指定が無視された（#41）。
+  assert.ok(!/font-family:[^;]*!important/.test(doc), 'フォントを一律に上書きしている');
   assert.match(doc, /foreignObject > section \{ background-image: none; \}/);
   assert.match(doc, /\[data-pptx-hide-before\]::before \{ content: none !important; \}/);
 });
@@ -63,4 +71,75 @@ test('vendor/dom-to-pptx: npm配布物のブラウザ向けバンドルとライ
   const bundle = readFileSync(new URL('dom-to-pptx.bundle.js', dir), 'utf8');
   assert.match(bundle, /factory\(global\.domToPptx = \{\}\)/);
   assert.match(bundle, /exports\.exportToPptx = exportToPptx/);
+});
+
+/* ---- フォントの選択（#41: 計測に使うフォントとPPTXのフォントをそろえる） ---- */
+
+function fakeProbe(installed, japanese) {
+  return {
+    installed: (name) => installed.includes(name),
+    hasJapanese: (name) => japanese.includes(name),
+  };
+}
+
+test('parseFontFamilies: 引用符を外し、指定順の配列にする', () => {
+  assert.deepEqual(
+    parseFontFamilies('-apple-system, BlinkMacSystemFont, "Segoe UI", \'Noto Sans\', sans-serif'),
+    ['-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Noto Sans', 'sans-serif'],
+  );
+});
+
+test('chooseExportFont: MarkdownのCSSで指定したフォントが使えれば、それを優先する', () => {
+  const probe = fakeProbe(['Meiryo', 'Yu Gothic'], ['Meiryo', 'Yu Gothic']);
+
+  assert.equal(chooseExportFont(['Meiryo', 'sans-serif'], { japanese: true, monospace: false }, probe), 'Meiryo');
+});
+
+test('chooseExportFont: PowerPointに無い名前・未導入のフォントは飛ばして次の候補へ進む', () => {
+  const probe = fakeProbe(['IPAGothic', 'Yu Gothic'], ['IPAGothic', 'Yu Gothic']);
+
+  assert.equal(
+    chooseExportFont(['-apple-system', 'BlinkMacSystemFont', 'Meiryo', 'IPAGothic', 'sans-serif'], { japanese: true, monospace: false }, probe),
+    'IPAGothic',
+  );
+});
+
+test('chooseExportFont: 日本語を含む要素には、日本語の字形を持たないフォントを選ばない', () => {
+  const probe = fakeProbe(['Segoe UI', 'Yu Gothic'], ['Yu Gothic']);
+  const families = ['-apple-system', 'Segoe UI', 'sans-serif'];
+
+  assert.equal(chooseExportFont(families, { japanese: true, monospace: false }, probe), 'Yu Gothic');
+  assert.equal(chooseExportFont(families, { japanese: false, monospace: false }, probe), 'Segoe UI');
+});
+
+test('chooseExportFont: 指定に使えるものが無ければ既定候補（本文は游ゴシック、コードはConsolas）から選ぶ', () => {
+  const probe = fakeProbe(['Yu Gothic', 'Consolas'], ['Yu Gothic']);
+
+  assert.equal(FALLBACK_SANS_FAMILIES[0], 'Yu Gothic');
+  assert.equal(FALLBACK_MONO_FAMILIES[0], 'Consolas');
+  assert.equal(chooseExportFont(['Lato', 'sans-serif'], { japanese: true, monospace: false }, probe), 'Yu Gothic');
+  assert.equal(chooseExportFont(['Roboto Mono', 'monospace'], { japanese: false, monospace: true }, probe), 'Consolas');
+});
+
+test('chooseExportFont: 候補が1つも使えなければnull（フォントを変更しない）', () => {
+  assert.equal(chooseExportFont(['Lato', 'sans-serif'], { japanese: true, monospace: false }, fakeProbe([], [])), null);
+});
+
+/* ---- dom-to-pptxへの修正（#41: tools/patch-dom-to-pptx.mjs） ---- */
+
+test('vendor/dom-to-pptx: MarkdownUtilの修正（1行テキストの余裕幅・箇条書きの余白）が適用されている', async () => {
+  const bundle = readFileSync(new URL('../vendor/dom-to-pptx/dom-to-pptx.bundle.js', import.meta.url), 'utf8');
+  const { PATCH_MARKER } = await import('../tools/patch-dom-to-pptx.mjs');
+
+  // 補助関数（開始・終了）＋5箇所の呼び出し。vendorを更新したときに修正の当て忘れを検知する。
+  assert.equal(bundle.split(PATCH_MARKER).length - 1, 7);
+  for (const name of ['mdutilWidenSingleLineText', 'mdutilWidenPseudoText', 'mdutilListMargin']) {
+    assert.match(bundle, new RegExp(`function ${name}\\(`), `${name}が無い`);
+  }
+});
+
+test('tools/patch-dom-to-pptx.mjs: 置換対象が見つからない配布物には当てない', async () => {
+  const { patchBundle } = await import('../tools/patch-dom-to-pptx.mjs');
+
+  assert.throws(() => patchBundle('別の内容'), /置換対象が0箇所/);
 });

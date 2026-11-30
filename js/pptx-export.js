@@ -4,6 +4,7 @@
 // 「出力専用の一時iframeへ、元の寸法のスライドを並べて配置する」
 // 「スピーカーノートを <template data-pptx-notes> として渡す」
 // 「dom-to-pptxで正しく変換できないと検証で分かった装飾を、出力専用の文書でだけ外す」
+// 「計測に使うフォントとPPTXに書くフォントをそろえる」
 // 「フォントの自動埋め込み（外部フォント取得）を無効にする」
 // だけを担当する。プレビュー・発表者ビューのiframeには一切触れない。
 //
@@ -18,20 +19,100 @@ const BUNDLE_URL = new URL('../vendor/dom-to-pptx/dom-to-pptx.bundle.js', import
 // CSSピクセルとインチの換算（PowerPointのスライド寸法はインチで指定する）。
 const PX_PER_INCH = 96;
 
-// PowerPointは計算後のfont-familyの先頭だけをフォント名として使うため、Marpテーマの
-// 既定（-apple-system 等）のままだとWindowsのPowerPointで存在しないフォント名になる。
-// Word出力と同じく游ゴシック（等幅はConsolas）へそろえ、計測もそのフォントで行う。
-const EXPORT_FONT_CSS = [
-  'div.marpit > svg > foreignObject > section,',
-  'div.marpit > svg > foreignObject > section * {',
-  '  font-family: "Yu Gothic", "游ゴシック", YuGothic, Meiryo, sans-serif !important;',
-  '}',
-  'div.marpit > svg > foreignObject > section pre,',
-  'div.marpit > svg > foreignObject > section pre *,',
-  'div.marpit > svg > foreignObject > section code {',
-  '  font-family: Consolas, "MS Gothic", monospace !important;',
-  '}',
-].join('\n');
+// dom-to-pptxは、計算後のfont-familyの「先頭の名前」をそのままPPTXのフォント名にする。
+// 先頭がPowerPointに無い名前（-apple-system等）や、この端末に無いフォントのままだと、
+// ブラウザが実際に計測に使ったフォントとPPTXのフォントが食い違い、文字幅の差で折り返す。
+// そこで要素ごとに、CSSの指定順で「この端末で使え、日本語を含む要素なら日本語の字形を持つ」
+// 最初のフォントを選び、その1つだけを指定し直して計測とPPTXのフォントをそろえる。
+// 指定の中に使えるものが無い場合だけ、Word出力と同じ游ゴシック等の既定候補から選ぶ。
+const GENERIC_OR_SYSTEM_FAMILIES = new Set([
+  'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'math', 'emoji', 'fangsong',
+  'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded',
+  '-apple-system', 'blinkmacsystemfont',
+  'apple color emoji', 'segoe ui emoji', 'segoe ui symbol', 'noto color emoji',
+]);
+export const FALLBACK_SANS_FAMILIES = [
+  'Yu Gothic', 'Meiryo', 'MS PGothic', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
+  'Noto Sans JP', 'Noto Sans CJK JP', 'IPAPGothic', 'IPAGothic',
+];
+export const FALLBACK_MONO_FAMILIES = [
+  'Consolas', 'BIZ UDGothic', 'MS Gothic', 'Noto Sans Mono CJK JP', 'IPAGothic',
+];
+const JAPANESE_PATTERN = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+
+/** CSSのfont-familyの値を、引用符を外した名前の配列にする。 */
+export function parseFontFamilies(value) {
+  return String(value || '')
+    .split(',')
+    .map((name) => name.trim().replace(/^(["'])(.*)\1$/, '$2').trim())
+    .filter(Boolean);
+}
+
+/**
+ * 要素に使うフォントを1つ選ぶ。
+ * @param {string[]} families 計算後のfont-family（指定順）
+ * @param {{ japanese: boolean, monospace: boolean }} need
+ * @param {{ installed(name: string): boolean, hasJapanese(name: string): boolean }} probe
+ * @returns {string|null} 選んだフォント名。候補が1つも使えなければnull（変更しない）
+ */
+export function chooseExportFont(families, need, probe) {
+  const usable = (name) => !GENERIC_OR_SYSTEM_FAMILIES.has(name.toLowerCase())
+    && probe.installed(name)
+    && (!need.japanese || probe.hasJapanese(name));
+  const fromCss = families.find(usable);
+  if (fromCss) return fromCss;
+  const fallbacks = need.monospace ? FALLBACK_MONO_FAMILIES : FALLBACK_SANS_FAMILIES;
+  return fallbacks.find(usable) || null;
+}
+
+/** iframe内のcanvasで、フォントの有無・日本語の字形の有無を調べる。 */
+function createFontProbe(doc) {
+  const ctx = doc.createElement('canvas').getContext('2d');
+  const LATIN = 'mmmmmmmmmmlliiWWW0123456789';
+  const JAPANESE = '永あア漢字試験手続';
+  const cache = new Map();
+  const width = (family, text) => {
+    ctx.font = `72px ${family}`;
+    return ctx.measureText(text).width;
+  };
+  // 指定したフォントが無ければ、後ろの総称フォントで描画されて幅が一致する。
+  const differs = (name, text) => ['monospace', 'serif', 'sans-serif']
+    .some((generic) => Math.abs(width(`"${name}", ${generic}`, text) - width(generic, text)) > 0.01);
+  const memo = (key, fn) => {
+    if (!cache.has(key)) cache.set(key, fn());
+    return cache.get(key);
+  };
+  return {
+    installed: (name) => memo(`i:${name}`, () => differs(name, LATIN) || differs(name, JAPANESE)),
+    hasJapanese: (name) => memo(`j:${name}`, () => differs(name, JAPANESE)),
+  };
+}
+
+/**
+ * 変換対象の全要素へ、選んだフォントを1つだけ指定し直す（出力専用の文書だけを変更する）。
+ */
+export function resolveExportFonts(win, roots) {
+  if (!ctxAvailable(win)) return;
+  const probe = createFontProbe(win.document);
+  for (const root of roots) {
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue; // 数式のSVG等は対象外
+      const style = win.getComputedStyle(el);
+      const families = parseFontFamilies(style.fontFamily);
+      const monospace = families.some((f) => f.toLowerCase() === 'monospace') || !!el.closest('pre, code, kbd, samp');
+      const chosen = chooseExportFont(families, { japanese: JAPANESE_PATTERN.test(el.textContent || ''), monospace }, probe);
+      if (chosen) el.style.setProperty('font-family', `"${chosen.replace(/"/g, '')}"`, 'important');
+    }
+  }
+}
+
+function ctxAvailable(win) {
+  try {
+    return !!win.document.createElement('canvas').getContext('2d');
+  } catch {
+    return false;
+  }
+}
 
 // dom-to-pptxで正しく変換できないことを検証で確認した装飾を、出力専用の文書でだけ外す。
 // - テーマの背景グラデーション（gaia等）: Chromiumが計算した色をcolor(srgb …)表記のSVGとして
@@ -83,7 +164,7 @@ export function buildExportDocument(payload) {
     // Marpのテーマ等が持つ</style>相当の文字列で抜け出されないよう、CSSはそのまま埋め込まず
     // <style>のテキストとして扱える形（</styleを無害化）にする。
     `<style>${neutralizeStyleEnd(payload.css)}</style>`,
-    `<style>${layoutCss}\n${EXPORT_FONT_CSS}\n${EXPORT_SANITIZE_CSS}</style>`,
+    `<style>${layoutCss}\n${EXPORT_SANITIZE_CSS}</style>`,
     '</head>',
     '<body>',
     withoutScripts(payload.html),
@@ -225,6 +306,7 @@ export async function buildPptxBlob(payload, getNote) {
       throw new PptxExportError('表示できるスライドがありません。Markdownを入力してください。');
     }
     hideImagePseudoElements(win, sections);
+    resolveExportFonts(win, sections);
     sections.forEach((section, index) => attachNote(section, getNote ? getNote(index) : ''));
 
     const size = slideSizeOf(payload.html);
