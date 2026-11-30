@@ -1,0 +1,254 @@
+// pptx-export.js
+// レンダリング済みのMarpスライドを、PowerPointで編集できる.pptxへ変換する（試験実装）。
+// 変換は同梱のdom-to-pptx（vendor/dom-to-pptx/）に任せ、ここでは
+// 「出力専用の一時iframeへ、元の寸法のスライドを並べて配置する」
+// 「スピーカーノートを <template data-pptx-notes> として渡す」
+// 「dom-to-pptxで正しく変換できないと検証で分かった装飾を、出力専用の文書でだけ外す」
+// 「フォントの自動埋め込み（外部フォント取得）を無効にする」
+// だけを担当する。プレビュー・発表者ビューのiframeには一切触れない。
+//
+// dom-to-pptxは約3.7MBのUMDバンドルのため、PPTX出力が実行されたときに
+// 一時iframe内で読み込む（ページ全体のグローバルを汚さず、計測するDOMとライブラリの
+// windowを同じiframeにそろえるため）。
+
+import { escapeHtml } from './inline-html.js';
+
+const BUNDLE_URL = new URL('../vendor/dom-to-pptx/dom-to-pptx.bundle.js', import.meta.url).href;
+
+// CSSピクセルとインチの換算（PowerPointのスライド寸法はインチで指定する）。
+const PX_PER_INCH = 96;
+
+// PowerPointは計算後のfont-familyの先頭だけをフォント名として使うため、Marpテーマの
+// 既定（-apple-system 等）のままだとWindowsのPowerPointで存在しないフォント名になる。
+// Word出力と同じく游ゴシック（等幅はConsolas）へそろえ、計測もそのフォントで行う。
+const EXPORT_FONT_CSS = [
+  'div.marpit > svg > foreignObject > section,',
+  'div.marpit > svg > foreignObject > section * {',
+  '  font-family: "Yu Gothic", "游ゴシック", YuGothic, Meiryo, sans-serif !important;',
+  '}',
+  'div.marpit > svg > foreignObject > section pre,',
+  'div.marpit > svg > foreignObject > section pre *,',
+  'div.marpit > svg > foreignObject > section code {',
+  '  font-family: Consolas, "MS Gothic", monospace !important;',
+  '}',
+].join('\n');
+
+// dom-to-pptxで正しく変換できないことを検証で確認した装飾を、出力専用の文書でだけ外す。
+// - テーマの背景グラデーション（gaia等）: Chromiumが計算した色をcolor(srgb …)表記のSVGとして
+//   出力するため、PowerPoint/LibreOfficeではスライド全体が黒いグラデーションで覆われる。
+//   スライドの背景色は残る。インラインのstyle属性（_backgroundImageディレクティブ）は上書きしない。
+// - content: url(...) の疑似要素（uncoverの引用符等）: 画像ではなくURL文字列がテキストとして出力される。
+const EXPORT_SANITIZE_CSS = [
+  'div.marpit > svg > foreignObject > section { background-image: none; }',
+  '[data-pptx-hide-before]::before { content: none !important; }',
+  '[data-pptx-hide-after]::after { content: none !important; }',
+].join('\n');
+
+export class PptxExportError extends Error {
+  constructor(message, { cause } = {}) {
+    super(message);
+    this.name = 'PptxExportError';
+    this.cause = cause;
+  }
+}
+
+/** Marpが出力したSVGのviewBoxから、スライドの寸法（CSSピクセル）を求める。 */
+export function slideSizeOf(html) {
+  const viewBox = String(html || '').match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
+  return viewBox
+    ? { width: Number(viewBox[1]), height: Number(viewBox[2]) }
+    : { width: 1280, height: 720 };
+}
+
+/**
+ * 出力専用iframeへ読み込ませる文書を組み立てる。
+ * スライドは縮小せず元の寸法のまま縦に並べ、dom-to-pptxが計測する座標が
+ * スライド上の座標と一致するようにする。
+ * @param {{ html: string, css: string }} payload getRenderedPayload()の結果
+ * @returns {string}
+ */
+export function buildExportDocument(payload) {
+  const size = slideSizeOf(payload.html);
+  const layoutCss = [
+    'html, body { margin: 0; padding: 0; background: #ffffff; }',
+    'div.marpit { display: block; }',
+    `div.marpit > svg[data-marpit-svg] { display: block; width: ${size.width}px; height: ${size.height}px; }`,
+  ].join('\n');
+
+  return [
+    '<!DOCTYPE html>',
+    '<html lang="ja">',
+    '<head>',
+    '<meta charset="utf-8">',
+    // Marpのテーマ等が持つ</style>相当の文字列で抜け出されないよう、CSSはそのまま埋め込まず
+    // <style>のテキストとして扱える形（</styleを無害化）にする。
+    `<style>${neutralizeStyleEnd(payload.css)}</style>`,
+    `<style>${layoutCss}\n${EXPORT_FONT_CSS}\n${EXPORT_SANITIZE_CSS}</style>`,
+    '</head>',
+    '<body>',
+    withoutScripts(payload.html),
+    `<script src="${escapeHtml(BUNDLE_URL)}"><\/script>`,
+    '</body>',
+    '</html>',
+  ].join('\n');
+}
+
+// Marpのレンダリング結果には自動縮小（コードブロック・fit見出し）用のスクリプトが含まれる。
+// 実行するとそれらの要素がシャドウDOMへ移され、dom-to-pptxから中身が見えなくなる
+// （コードブロックが空の図形になる）ため、出力専用の文書では実行しない。
+function withoutScripts(html) {
+  return String(html || '').replace(/<script\b[\s\S]*?<\/script>/gi, '');
+}
+
+function neutralizeStyleEnd(css) {
+  return String(css || '').replace(/<\/style/gi, '<\\/style');
+}
+
+/**
+ * iframe内のスライド（SVG 1枚 = スライド1枚）から、変換の起点にする要素を順番どおりに取り出す。
+ *
+ * 通常のスライドはforeignObject直下のsectionをそのまま使う。
+ * 高度な背景（![bg]）を使うスライドは、Marpが「背景」「本文」「ページ番号等」のsectionを
+ * 別々のforeignObjectへ描画する（分割背景では本文のforeignObjectがスライドの一部の幅しかない）。
+ * 本文のsectionだけを渡すと背景が失われ、本文がスライド全体の幅へ引き伸ばされるため、
+ * 先頭（スライド全面）のforeignObjectへ他のsectionを元の位置のまま絶対配置で移し、
+ * そのforeignObjectをスライドの起点にする。CSSの`foreignObject > section`の対応は保たれる。
+ */
+export function selectSlideRoots(doc) {
+  const svgs = Array.from(doc.querySelectorAll('div.marpit > svg[data-marpit-svg]'));
+  return svgs
+    .map((svg) => {
+      const objects = Array.from(svg.querySelectorAll(':scope > foreignObject'));
+      if (objects.length <= 1) {
+        return svg.querySelector(':scope > foreignObject > section');
+      }
+      const [base, ...others] = objects;
+      const svgRect = svg.getBoundingClientRect();
+      for (const object of others) {
+        for (const section of Array.from(object.querySelectorAll(':scope > section'))) {
+          const rect = section.getBoundingClientRect();
+          section.style.position = 'absolute';
+          section.style.left = `${rect.left - svgRect.left}px`;
+          section.style.top = `${rect.top - svgRect.top}px`;
+          section.style.width = `${rect.width}px`;
+          section.style.height = `${rect.height}px`;
+          base.appendChild(section);
+        }
+      }
+      return base;
+    })
+    .filter(Boolean);
+}
+
+/**
+ * 画像（url()・グラデーション）を内容に持つ::before/::afterに目印を付け、出力専用の文書で非表示にする。
+ * dom-to-pptxはこれらの疑似要素の内容をテキストとして書き出してしまうため。
+ */
+export function hideImagePseudoElements(win, sections) {
+  const pattern = /url\(|gradient\(|image-set\(/i;
+  for (const section of sections) {
+    for (const el of [section, ...section.querySelectorAll('*')]) {
+      for (const pseudo of ['before', 'after']) {
+        const content = win.getComputedStyle(el, `::${pseudo}`).content;
+        if (content && pattern.test(content)) el.setAttribute(`data-pptx-hide-${pseudo}`, '');
+      }
+    }
+  }
+}
+
+/**
+ * スピーカーノートをsectionへ添える。dom-to-pptxは[data-pptx-notes]を持つ子要素の
+ * テキストをノートとして読む（属性値ではない）。<template>の中身は描画されないため、
+ * スライドの見た目や変換対象の要素には影響しない。
+ */
+export function attachNote(section, note) {
+  const text = String(note || '');
+  if (!text.trim()) return;
+  const template = section.ownerDocument.createElement('template');
+  template.setAttribute('data-pptx-notes', '');
+  template.content.textContent = text;
+  section.appendChild(template);
+}
+
+function loadExportFrame(srcdoc) {
+  return new Promise((resolve, reject) => {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.tabIndex = -1;
+    frame.title = 'PPTX出力用（非表示）';
+    // display:none/visibility:hiddenではレイアウト・計算後スタイルが得られず、
+    // dom-to-pptxが要素を非表示として読み飛ばすため、画面外へ配置する。
+    frame.style.cssText = [
+      'position: fixed', 'left: -100000px', 'top: 0',
+      'width: 2000px', 'height: 1200px', 'border: 0',
+      'pointer-events: none',
+    ].join(';');
+    frame.addEventListener('load', () => resolve(frame), { once: true });
+    frame.addEventListener('error', () => reject(new Error('export frame failed to load')), { once: true });
+    frame.srcdoc = srcdoc;
+    document.body.appendChild(frame);
+  });
+}
+
+/**
+ * レンダリング済みのスライドを.pptxへ変換する。
+ * @param {{ html: string, css: string }} payload getRenderedPayload()の結果
+ * @param {(index: number) => string} getNote スライドごとのスピーカーノート
+ * @returns {Promise<Blob>}
+ */
+export async function buildPptxBlob(payload, getNote) {
+  if (!payload || !payload.html) {
+    throw new PptxExportError('表示できるスライドがありません。Markdownを入力してください。');
+  }
+
+  let frame;
+  try {
+    try {
+      frame = await loadExportFrame(buildExportDocument(payload));
+    } catch (cause) {
+      throw new PptxExportError('PPTX出力機能を読み込めませんでした。ページを再読み込みしてください。', { cause });
+    }
+
+    const win = frame.contentWindow;
+    const lib = win && win.domToPptx;
+    if (!lib || typeof lib.exportToPptx !== 'function') {
+      throw new PptxExportError('PPTX出力機能を読み込めませんでした。ページを再読み込みしてください。');
+    }
+
+    // Webフォントの読み込み完了を待ってから計測する（同梱フォントのみ。外部取得はしない）。
+    if (win.document.fonts && win.document.fonts.ready) {
+      await win.document.fonts.ready;
+    }
+
+    const sections = selectSlideRoots(win.document);
+    if (sections.length === 0) {
+      throw new PptxExportError('表示できるスライドがありません。Markdownを入力してください。');
+    }
+    hideImagePseudoElements(win, sections);
+    sections.forEach((section, index) => attachNote(section, getNote ? getNote(index) : ''));
+
+    const size = slideSizeOf(payload.html);
+    let blob;
+    try {
+      blob = await lib.exportToPptx(sections, {
+        skipDownload: true,
+        // 自動検出したWebフォントの取得・埋め込みは行わない（閉域利用・ライセンス・外部通信の観点）。
+        autoEmbedFonts: false,
+        fonts: [],
+        width: size.width / PX_PER_INCH,
+        height: size.height / PX_PER_INCH,
+      });
+    } catch (cause) {
+      throw new PptxExportError('PPTXファイルを作成できませんでした。スライドの内容を確認して、もう一度お試しください。', { cause });
+    }
+    if (!(blob instanceof win.Blob || blob instanceof Blob)) {
+      throw new PptxExportError('PPTXファイルを作成できませんでした。スライドの内容を確認して、もう一度お試しください。');
+    }
+    // iframeを破棄した後もダウンロードできるよう、親ウィンドウのBlobへ写す。
+    return new Blob([await blob.arrayBuffer()], {
+      type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    });
+  } finally {
+    if (frame) frame.remove();
+  }
+}
