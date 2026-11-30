@@ -89,9 +89,12 @@ npmパッケージをそのまま配置するのではなく、**ブラウザ向
 npmパッケージの`dist/index.mjs`をエントリポイントとして`esbuild`でブラウザ向けESM
 単一ファイルへ再バンドル・minifyし、`vendor/docx/docx.esm.min.mjs`として配置します。
 
-再ビルド後は、bundle内へ取り込まれる依存ライブラリ（`jszip` / `nanoid` / `hash.js` /
-`xml` / `xml-js`等）のバージョン・ライセンスも
+再ビルド後は、bundle内へ取り込まれる依存ライブラリのバージョン・ライセンスも
 [`LICENSES/docx-dependencies/`](../LICENSES/docx-dependencies/)とあわせて確認してください。
+`docx`の配布物は依存ライブラリを取り込み済みのため、`esbuild`のmetafileには`docx`自身しか
+現れません。配布物内の`// node_modules/...`コメントと、バンドル内の識別文字列で確認します
+（9.16.2は`fflate`・`nanoid`・`@oxc-project/runtime`。9.15.0以降、ZIP処理が`jszip`から`fflate`へ
+変わり、9.7.1で取り込んでいた`jszip` / `hash.js` / `xml` / `xml-js`等は含まれません）。
 
 - 配置先: `vendor/docx/`
 - バージョン確認: `vendor/docx/package.json`の`version`
