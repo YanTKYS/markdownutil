@@ -157,6 +157,8 @@ function ctxAvailable(win) {
 // - content: url(...) の疑似要素（uncoverの引用符等）: 画像ではなくURL文字列がテキストとして出力される。
 const EXPORT_SANITIZE_CSS = [
   'div.marpit > svg > foreignObject > section { background-image: none; }',
+  // 角丸のある文中コードを独立図形にせず、段落内の書式付きテキストにする。
+  'section code:not(pre code) { border-radius: 0 !important; }',
   '[data-pptx-hide-before]::before { content: none !important; }',
   '[data-pptx-hide-after]::after { content: none !important; }',
 ].join('\n');
@@ -257,6 +259,56 @@ export function selectSlideRoots(doc) {
     .filter(Boolean);
 }
 
+// dom-to-pptx 2.1.2 は、単一の ul の各 li からネイティブ段落を作る。
+// 左の追加幅 20px ごとに lvl が 1 上がる。
+const LIST_INLINE_TAGS = 'em, strong, s, del, a, code, span, b, i, sub, sup';
+
+function collectListRows(win, list, depth, rows) {
+  if (depth > 8 || !list.matches('ul')) return false;
+  for (const item of list.children) {
+    if (!item.matches('li:not([value])')) return false;
+    const nested = item.querySelector(':scope > :is(ol, ul)');
+    // 子リストの後に本文が続く項目や、画像・複数段落を含む項目は元の処理に任せる。
+    let hasText = false;
+    let pastNestedList = false;
+    for (const node of item.childNodes) {
+      if (node === nested) {
+        pastNestedList = true;
+        continue;
+      }
+      if (node.nodeType === 8) continue;
+      if (node.nodeType === 3 && !node.textContent.trim()) continue;
+      if (pastNestedList) return false;
+      if (node.nodeType === 1 &&
+        (!node.matches(LIST_INLINE_TAGS) || node.querySelector(`:not(${LIST_INLINE_TAGS})`))) return false;
+      hasText ||= !!node.textContent.trim();
+    }
+    if (!hasText) return false;
+    // 自動番号の継続を表現できないため、CSSで番号化した項目も含め、リスト全体を対象外にする。
+    const marker = win.getComputedStyle(item).listStyleType;
+    if (!['disc', 'circle', 'square'].includes(marker)) return false;
+    rows.push({ item, depth, marker, nested });
+    if (nested && !collectListRows(win, nested, depth + 1, rows)) return false;
+  }
+  return true;
+}
+
+function prepareNestedLists(win, section) {
+  const roots = Array.from(section.querySelectorAll('ul'))
+    .filter(list => !list.parentElement.closest('ul, ol') && list.querySelector('li > :is(ol, ul)'));
+  for (const root of roots) {
+    const rows = [];
+    if (!collectListRows(win, root, 0, rows)) continue;
+
+    for (const { item, depth, marker, nested } of rows) {
+      if (nested) nested.remove();
+      item.style.listStyleType = marker;
+      item.style.marginLeft = `${depth * 20}px`;
+      root.appendChild(item);
+    }
+  }
+}
+
 /**
  * 画像（url()・グラデーション）を内容に持つ::before/::afterに目印を付け、出力専用の文書で非表示にする。
  * dom-to-pptxはこれらの疑似要素の内容をテキストとして書き出してしまうため。
@@ -343,6 +395,7 @@ export async function buildPptxBlob(payload, getNote) {
     }
     hideImagePseudoElements(win, sections);
     await resolveExportFonts(win, sections);
+    for (const section of sections) prepareNestedLists(win, section);
     sections.forEach((section, index) => attachNote(section, getNote ? getNote(index) : ''));
 
     const size = slideSizeOf(payload.html);
