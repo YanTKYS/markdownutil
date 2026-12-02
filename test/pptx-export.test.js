@@ -54,6 +54,7 @@ test('buildExportDocument: 変換できない装飾を外すCSSを含み、フ�
 
   // v0.8.0では游ゴシックを!importantで一律指定していたため、MarkdownのCSSのフォント指定が無視された（#41）。
   assert.ok(!/font-family:[^;]*!important/.test(doc), 'フォントを一律に上書きしている');
+  assert.match(doc, /section code:not\(pre code\) \{ border-radius: 0 !important; \}/);
   assert.match(doc, /foreignObject > section \{ background-image: none; \}/);
   assert.match(doc, /\[data-pptx-hide-before\]::before \{ content: none !important; \}/);
 });
