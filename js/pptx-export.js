@@ -260,11 +260,11 @@ export function selectSlideRoots(doc) {
 }
 
 // dom-to-pptx 2.1.2 は、単一の ul の各 li からネイティブ段落を作る。
-// decimal は自動番号、それ以外は記号。左の追加幅 20px ごとに lvl が 1 上がる。
+// 左の追加幅 20px ごとに lvl が 1 上がる。
 const LIST_INLINE_TAGS = 'em, strong, s, del, a, code, span, b, i, sub, sup';
 
 function collectListRows(win, list, depth, rows) {
-  if (depth > 8 || list.matches('ol[reversed], ol[start]:not([start="1"])')) return false;
+  if (depth > 8 || !list.matches('ul')) return false;
   for (const item of list.children) {
     if (!item.matches('li:not([value])')) return false;
     const nested = item.querySelector(':scope > :is(ol, ul)');
@@ -284,7 +284,9 @@ function collectListRows(win, list, depth, rows) {
       hasText ||= !!node.textContent.trim();
     }
     if (!hasText) return false;
-    const marker = list.matches('ol') ? 'decimal' : win.getComputedStyle(item).listStyleType;
+    // 自動番号の継続を表現できないため、CSSで番号化した項目も含め、リスト全体を対象外にする。
+    const marker = win.getComputedStyle(item).listStyleType;
+    if (!['disc', 'circle', 'square'].includes(marker)) return false;
     rows.push({ item, depth, marker, nested });
     if (nested && !collectListRows(win, nested, depth + 1, rows)) return false;
   }
@@ -292,22 +294,18 @@ function collectListRows(win, list, depth, rows) {
 }
 
 function prepareNestedLists(win, section) {
-  const roots = Array.from(section.querySelectorAll('ul, ol'))
+  const roots = Array.from(section.querySelectorAll('ul'))
     .filter(list => !list.parentElement.closest('ul, ol') && list.querySelector('li > :is(ol, ul)'));
   for (const root of roots) {
     const rows = [];
     if (!collectListRows(win, root, 0, rows)) continue;
 
-    // ol を使うとライブラリが子段落まで強制的に番号付きにするため、ul で種別を個別指定する。
-    const flat = root.ownerDocument.createElement('ul');
-    for (const { name, value } of root.attributes) flat.setAttribute(name, value);
     for (const { item, depth, marker, nested } of rows) {
       if (nested) nested.remove();
       item.style.listStyleType = marker;
       item.style.marginLeft = `${depth * 20}px`;
-      flat.appendChild(item);
+      root.appendChild(item);
     }
-    root.replaceWith(flat);
   }
 }
 
