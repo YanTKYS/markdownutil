@@ -48,7 +48,6 @@ const presenterNextBtn = document.getElementById('presenter-next-btn');
 const presenterEndBtn = document.getElementById('presenter-end-btn');
 
 const helpBtn = document.getElementById('help-btn');
-const helpOverlay = document.getElementById('help-overlay');
 const helpDialog = document.getElementById('help-dialog');
 const helpCloseBtn = document.getElementById('help-close-btn');
 const helpTabGuideBtn = document.getElementById('help-tab-guide');
@@ -532,7 +531,6 @@ function init() {
   setupSlideControls();
   help.init({
     openBtn: helpBtn,
-    overlay: helpOverlay,
     dialog: helpDialog,
     closeBtn: helpCloseBtn,
     tabGuideBtn: helpTabGuideBtn,
