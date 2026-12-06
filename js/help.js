@@ -170,8 +170,7 @@ const PRESENTATION_NOTE_EXAMPLE = {
 const PPTX_EXPORT_NOTE = 'スライドツールバーの「PPTX出力」（試験機能）で、PowerPointで編集できる.pptxファイルとして保存できる。文字・表は編集できる要素になり、スピーカーノートは発表者ノートへ引き継ぐ。Markdownが原本で、PPTXで編集した内容はMarkdownへ戻らない。見た目は完全には再現されない（入れ子のリスト・数式・テーマの装飾等）ため、出力後にPowerPointで確認する。';
 const HTML_EXPORT_NOTE = 'スライドツールバーの「HTML出力」で、Marp Coreを同梱せず、単体でスライドショーできるHTMLファイルとして保存できる。キーボード・クリックでのページ送り、全画面表示、印刷に対応する（発表者ビューなしの簡易版）。';
 
-let els = null; // { openBtn, overlay, dialog, closeBtn, tabButtons, panels, statusCallback }
-let lastFocused = null;
+let els = null; // { openBtn, dialog, closeBtn, tabButtons, panels, ... }
 let rendered = false;
 
 /** クリックでテキストをコピーするボタン。ラベルは`flashCopied()`が一時的に書き換える。 */
@@ -356,68 +355,30 @@ function setTab(name) {
   });
 }
 
-const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
-/** ダイアログ内で、今実際に見えている（隠れたタブパネル内ではない）フォーカス可能要素。 */
-function focusableElements() {
-  return Array.from(els.dialog.querySelectorAll(FOCUSABLE_SELECTOR))
-    .filter((element) => element.offsetParent !== null);
-}
-
-// role="dialog" aria-modal="true"を名乗る以上、Tab/Shift+Tabがダイアログの外
-// （背面の通常画面）へ抜けてしまうと、見た目はモーダルなのにキーボードだけ背面を
-// 操作できてしまう。フォーカス可能要素の先頭・末尾で折り返すことで閉じ込める。
-function trapTab(event) {
-  const focusable = focusableElements();
-  if (focusable.length === 0) return;
-
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  const active = document.activeElement;
-
-  if (event.shiftKey) {
-    if (active === first || !els.dialog.contains(active)) {
-      event.preventDefault();
-      last.focus();
-    }
-  } else if (active === last || !els.dialog.contains(active)) {
-    event.preventDefault();
-    first.focus();
-  }
-}
-
-function handleKeydown(event) {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    close();
-  } else if (event.key === 'Tab') {
-    trapTab(event);
-  }
-}
+// 標準の<dialog>をshowModal()で開く。背景の非活性化（Tabが背面へ抜けない）・Escで閉じる・
+// 閉じたときに開く前の要素へフォーカスを戻す、はブラウザが行うため、独自のフォーカストラップや
+// keydown処理は持たない。
 
 export function open() {
   renderPanelsOnce();
-  lastFocused = document.activeElement;
-  els.overlay.hidden = false;
+  if (els.dialog.open) return;
   setTab('guide');
-  document.addEventListener('keydown', handleKeydown);
+  els.dialog.showModal();
+  // 開くたびに閉じるボタンへフォーカスする（先頭のフォーカス可能要素。長いパネルを自動で
+  // スクロールさせないため、フォーカスの移動先を明示する）。
   els.closeBtn.focus();
 }
 
 export function close() {
-  // init()前・オーバーレイが既に閉じている場合は何もしない（サンプル挿入の後始末など、
+  // init()前・既に閉じている場合は何もしない（サンプル挿入の後始末など、
   // ヘルプを開いていない状態から呼ばれることがある）。
-  if (!els || els.overlay.hidden) return;
-  els.overlay.hidden = true;
-  document.removeEventListener('keydown', handleKeydown);
-  if (lastFocused && typeof lastFocused.focus === 'function') {
-    lastFocused.focus();
-  }
+  if (!els || !els.dialog.open) return;
+  els.dialog.close();
 }
 
 /**
  * @param {{
- *   openBtn: HTMLButtonElement, overlay: HTMLElement, dialog: HTMLElement, closeBtn: HTMLButtonElement,
+ *   openBtn: HTMLButtonElement, dialog: HTMLDialogElement, closeBtn: HTMLButtonElement,
  *   tabGuideBtn: HTMLButtonElement, tabMarkdownBtn: HTMLButtonElement, tabMarpBtn: HTMLButtonElement,
  *   tabPresentationBtn: HTMLButtonElement,
  *   guidePanel: HTMLElement, markdownPanel: HTMLElement, marpPanel: HTMLElement, presentationPanel: HTMLElement,
@@ -428,7 +389,6 @@ export function close() {
 export function init(elements) {
   els = {
     openBtn: elements.openBtn,
-    overlay: elements.overlay,
     dialog: elements.dialog,
     closeBtn: elements.closeBtn,
     tabButtons: {
@@ -455,9 +415,9 @@ export function init(elements) {
   });
   bindTabArrowKeys(TAB_NAMES.map((tabName) => els.tabButtons[tabName]));
 
-  // 背景（オーバーレイ自身)をクリックした場合だけ閉じる。ダイアログ内のクリックが
-  // 誤ってバブリングしても閉じないよう、クリックされた要素そのものを確認する。
-  els.overlay.addEventListener('click', (event) => {
-    if (event.target === els.overlay) close();
+  // 背景（::backdrop）のクリックはdialog要素自身へのクリックとして届く。ダイアログの中身は
+  // dialogいっぱいに配置しているため、クリックされた要素がdialog自身のときだけ閉じる。
+  els.dialog.addEventListener('click', (event) => {
+    if (event.target === els.dialog) close();
   });
 }
