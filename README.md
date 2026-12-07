@@ -12,6 +12,7 @@ Word・Excel・PowerPoint・PDF・CSV・RTF・OpenDocument等の文書を、サ�
 - Markdown編集（`textarea`）とMarkdownプレビュー（`markdown-it`。生HTMLは無効化した
   安全側の設定）
 - Marp Coreによるスライドプレビュー・HTML出力・印刷（PDF化）・プレゼン表示（発表者ビュー付き）
+- スライドの背景画像（PNG / JPEG）をファイルから選んで設定・変更・解除（全スライド共通または指定スライドのみ。画像はMarkdownへ埋め込み）
 - Markdownの保存（`.md`ダウンロード）・コピー
 - Markdown → Word（`.docx`）出力（`docx`ライブラリ、Microsoft Word不要）
 - Marpスライド → PowerPoint（`.pptx`）出力（試験機能。`dom-to-pptx`、文字・表は編集できる要素として出力）

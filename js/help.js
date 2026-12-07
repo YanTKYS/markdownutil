@@ -167,6 +167,7 @@ const PRESENTATION_NOTE_EXAMPLE = {
   code: '<!--\nここに発表時のメモを書く。\n発表者ビューに表示される。\n-->',
 };
 
+const BACKGROUND_NOTE = 'スライドツールバーの「背景画像」で、PNG / JPEG の画像を背景に設定・変更・解除できる。「全スライド」（庁内共通の背景など。既定）か「スライドNのみ」を選び、配置は cover（全面表示）か contain（画像全体を表示）から選ぶ。個別の背景を解除すると共通の背景に戻り、共通の背景を解除しても個別の設定は消えない。選んだ画像はサーバへ送信されず、Markdown の中に埋め込まれる（共通の背景は front matter の backgroundImage に1回だけ、個別の背景はそのスライドの _backgroundImage に書かれる）。そのため Markdown の保存・コピー・読み込みで背景も保たれるが、画像が大きいと Markdown が長くなる（5MB まで）。';
 const PPTX_EXPORT_NOTE = 'スライドツールバーの「PPTX出力」（試験機能）で、PowerPointで編集できる.pptxファイルとして保存できる。文字・表は編集できる要素になり、スピーカーノートは発表者ノートへ引き継ぐ。Markdownが原本で、PPTXで編集した内容はMarkdownへ戻らない。見た目は完全には再現されない（入れ子のリスト・数式・テーマの装飾等）ため、出力後にPowerPointで確認する。';
 const HTML_EXPORT_NOTE = 'スライドツールバーの「HTML出力」で、Marp Coreを同梱せず、単体でスライドショーできるHTMLファイルとして保存できる。キーボード・クリックでのページ送り、全画面表示、印刷に対応する（発表者ビューなしの簡易版）。';
 
@@ -295,6 +296,7 @@ function buildPresentationPanel() {
   appendSection(wrap, 'スピーカーノート');
   wrap.appendChild(buildItem(PRESENTATION_NOTE_EXAMPLE));
 
+  appendSection(wrap, '背景画像', ['help-guide__text', BACKGROUND_NOTE]);
   appendSection(wrap, 'HTML出力', ['help-guide__text', HTML_EXPORT_NOTE]);
   appendSection(wrap, 'PPTX出力（試験機能）', ['help-guide__text', PPTX_EXPORT_NOTE]);
 
