@@ -100,6 +100,7 @@ function setConverting(value) {
   dropZone.setAttribute('aria-busy', String(value));
   clearBtn.disabled = value;
   slideThemeSelect.disabled = value;
+  slideBackgroundBtn.disabled = value; // 背景の設定もMarkdownを書き換える
   wordExportBtn.disabled = value || state.isExportingWord;
 }
 

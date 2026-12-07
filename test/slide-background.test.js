@@ -228,3 +228,52 @@ test('analyze: スライドの範囲がずれない（CRLFの文書でも同じ�
   assert.equal(readBackground(out, 2).hasImage, true);
   assert.equal(analyze(crlf).slides.length, 3);
 });
+
+/* ---- レビュー指摘（#50）: 開始・終了記号と同じ行にあるキー、継続するローカルディレクティブ ---- */
+
+test('clearBackground: 終了記号と同じ行の背景キーを消しても-->を失わない', () => {
+  const deck = '# 1\n\n---\n\n<!--\n_class: lead\n_backgroundImage: url(old.png) -->\n\n# タイトル\n';
+  const out = clearBackground(deck, 1);
+
+  assert.equal(out, '# 1\n\n---\n\n<!--\n_class: lead\n-->\n\n# タイトル\n');
+  assert.equal(countSlides(out), 2);
+});
+
+test('clearBackground: 開始記号と同じ行の背景キーを消しても<!--を失わない', () => {
+  const deck = '# 1\n\n---\n\n<!-- _backgroundImage: url(old.png)\n_class: lead\n_backgroundSize: cover\n-->\n\n# タイトル\n';
+  const out = clearBackground(deck, 1);
+
+  assert.equal(out, '# 1\n\n---\n\n<!--\n_class: lead\n-->\n\n# タイトル\n');
+});
+
+test('clearBackground: 開始・終了とも背景キーと同じ行でも、残りのディレクティブを有効なコメントに保つ', () => {
+  const deck = '# 1\n\n---\n\n<!-- _backgroundImage: url(old.png)\n_class: lead\n_backgroundSize: cover -->\n\n# タイトル\n';
+  const out = clearBackground(deck, 1);
+
+  assert.equal(out, '# 1\n\n---\n\n<!--\n_class: lead\n-->\n\n# タイトル\n');
+});
+
+test('setBackground(個別): 終了記号と同じ行の古い設定も、コメントを壊さず置き換える', () => {
+  const deck = '# 1\n\n---\n\n<!--\n_class: lead\n_backgroundImage: url(old.png) -->\n\n# タイトル\n';
+  const out = setBackground(deck, 1, B, 'contain');
+
+  assert.ok(!out.includes('old.png'));
+  assert.match(out, /<!--\n_class: lead\n-->/);
+  assert.equal(countSlides(out), 2);
+  assert.equal(readBackground(out, 1).size, 'contain');
+});
+
+test('clearBackground: CRLFの複数行コメントでも改行を保って組み直す', () => {
+  const deck = '# 1\r\n\r\n---\r\n\r\n<!--\r\n_class: lead\r\n_backgroundImage: url(old.png) -->\r\n\r\n# T\r\n';
+
+  assert.equal(clearBackground(deck, 1), '# 1\r\n\r\n---\r\n\r\n<!--\r\n_class: lead\r\n-->\r\n\r\n# T\r\n');
+});
+
+test('checkBackground: _なしのbackgroundImageは後ろのスライドにも効くため、開始番号を知らせる', () => {
+  const deck = '# 1\n\n---\n\n<!-- backgroundImage: url(old.png) -->\n\n# 2\n\n---\n\n# 3\n';
+  const check = checkBackground(deck, 'all');
+
+  assert.equal(check.continuesFrom, 2);
+  assert.deepEqual(check.notes, [], '_なしの指定はスライド単独の番号として断定しない');
+  assert.equal(checkBackground('# 1\n\n---\n\n# 2\n', 'all').continuesFrom, null);
+});

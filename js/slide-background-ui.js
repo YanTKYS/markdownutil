@@ -137,6 +137,10 @@ async function onFileChosen() {
   if (check.notes.length > 0) {
     note += ` スライド${check.notes.join('・')}には個別の背景指定があり、そちらが優先されます。`;
   }
+  if (check.continuesFrom !== null) {
+    note += ` スライド${check.continuesFrom}以降には、後ろのスライドにも効く背景指定（_なしの backgroundImage）があり、`
+      + 'そのスライドから共通の背景より優先される場合があります。';
+  }
   showMessage(note);
   refresh();
 }

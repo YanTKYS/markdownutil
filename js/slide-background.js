@@ -181,11 +181,12 @@ export function readBackground(markdown, scope) {
  * 背景を設定する前の確認事項。
  * - blocked: 設定しても意図した結果にならないため、設定しない理由
  * - confirm: 置き換えてよいか利用者に確認する内容（手書きの背景指定の置き換え）
- * - notes: 設定後に伝える補足（個別の背景指定が優先されるスライド）
+ * - notes: 設定後に伝える補足（個別の背景指定が優先されるスライドの番号）
+ * - continuesFrom: `_`なしの背景指定（以降のスライドにも効く）が最初に現れるスライド番号。無ければnull
  */
 export function checkBackground(markdown, scope) {
   const { slides } = analyze(markdown);
-  const result = { blocked: null, confirm: null, notes: [] };
+  const result = { blocked: null, confirm: null, notes: [], continuesFrom: null };
 
   if (scope !== 'all') {
     if (usesHeadingDivider(markdown)) {
@@ -213,9 +214,10 @@ export function checkBackground(markdown, scope) {
   if (scope === 'all') {
     slides.forEach((slide, index) => {
       const text = slideDirectiveText(slide);
-      if (slide.hasBgImage || /^[ \t]*_?backgroundImage[ \t]*:/m.test(text)) {
-        result.notes.push(index + 1);
-      }
+      // `_`付き（そのスライドだけ）と![bg]は、そのスライドの番号を示す。
+      if (slide.hasBgImage || /^[ \t]*_backgroundImage[ \t]*:/m.test(text)) result.notes.push(index + 1);
+      // `_`なしのローカルディレクティブは、指定したスライドから後ろのスライドすべてに効く。
+      if (result.continuesFrom === null && /^[ \t]*backgroundImage[ \t]*:/m.test(text)) result.continuesFrom = index + 1;
     });
   }
   return result;
@@ -274,23 +276,22 @@ function removeSpotKeyEdits(markdown, slide, keys) {
     const isTarget = (line) => spotKeys.some((key) => new RegExp(`^\\s*${key}\\s*:`).test(line));
     if (!meaningful.some(isTarget)) continue;
 
-    const remaining = lines.filter((line) => !isTarget(line));
-    if (remaining.every((line) => line.trim() === '')) {
+    const keep = lines.map((line) => !isTarget(line));
+    if (lines.every((line, i) => !keep[i] || line.trim() === '')) {
       edits.push({ start: comment.start, end: comment.end, text: '' }); // コメントごと削除（他のディレクティブが無い）
-    } else if (lines.length === 1) {
-      continue; // 単一行に複数のディレクティブは書けないため到達しない
-    } else {
-      // 複数行のコメントは、対象の行だけを削除して残りの構造（<!-- と -->）を保つ。
-      const rebuilt = comment.text.split(/(\r?\n)/);
-      const out = [];
-      for (let i = 0; i < rebuilt.length; i += 2) {
-        const line = rebuilt[i];
-        const bare = line.replace(/<!--|-->/g, '');
-        if (isTarget(bare)) continue; // 行とその改行を削除
-        out.push(line + (rebuilt[i + 1] || ''));
-      }
-      edits.push({ start: comment.start, end: comment.end, text: out.join('') });
+      continue;
     }
+    // 他のディレクティブが残るときは、<!-- と --> を保ったまま、対象のキーの行だけを取り除く。
+    // 開始・終了の記号が対象の行と同じ行にある場合（`<!-- _backgroundImage: x` / `y: z -->`）でも、
+    // 記号は中身（inner）の外にあるため失われず、残った行を有効なコメントの形に組み直す。
+    const eol = (comment.text.match(/\r?\n/) || ['\n'])[0];
+    const firstKept = keep.indexOf(true);
+    const lastKept = keep.lastIndexOf(true);
+    const remaining = lines.filter((line, i) => keep[i]);
+    const head = firstKept === 0 ? '' : eol; // 先頭の行を消した場合、残りは次の行から始める
+    const tail = lastKept === lines.length - 1 ? '' : eol; // 末尾の行を消した場合、--> は新しい行へ置く
+    const trailing = comment.text.match(/\s*$/)[0];
+    edits.push({ start: comment.start, end: comment.end, text: `<!--${head}${remaining.join(eol)}${tail}-->${trailing}` });
   }
   return tidyRemovals(markdown, slide, edits);
 }
