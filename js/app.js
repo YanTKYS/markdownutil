@@ -9,6 +9,7 @@ import { updatePreview } from './preview.js';
 import * as slidePreview from './slide-preview.js';
 import * as presenter from './presenter.js';
 import * as help from './help.js';
+import * as slideBackground from './slide-background-ui.js';
 import { DOCUMENT_SAMPLE, SLIDE_SAMPLE } from './samples.js';
 import { buildDocxBlob, WordExportError } from './word-export.js';
 import { buildPptxBlob, PptxExportError } from './pptx-export.js';
@@ -33,6 +34,7 @@ const modeSlideBtn = document.getElementById('mode-slide-btn');
 const slideToolbar = document.getElementById('slide-toolbar');
 const slideStatus = document.getElementById('slide-status');
 const slideThemeSelect = document.getElementById('slide-theme-select');
+const slideBackgroundBtn = document.getElementById('slide-background-btn');
 const slideExportBtn = document.getElementById('slide-export-html-btn');
 const slideExportPptxBtn = document.getElementById('slide-export-pptx-btn');
 const slidePrintBtn = document.getElementById('slide-print-btn');
@@ -98,6 +100,7 @@ function setConverting(value) {
   dropZone.setAttribute('aria-busy', String(value));
   clearBtn.disabled = value;
   slideThemeSelect.disabled = value;
+  slideBackgroundBtn.disabled = value; // 背景の設定もMarkdownを書き換える
   wordExportBtn.disabled = value || state.isExportingWord;
 }
 
@@ -488,6 +491,28 @@ function setupSlideControls() {
   });
 
   slideExportPptxBtn.addEventListener('click', exportPptx);
+
+  slideBackground.init({
+    openBtn: slideBackgroundBtn,
+    dialog: document.getElementById('bg-dialog'),
+    closeBtn: document.getElementById('bg-close-btn'),
+    scopeSelect: document.getElementById('bg-scope'),
+    sizeSelect: document.getElementById('bg-size'),
+    chooseBtn: document.getElementById('bg-choose-btn'),
+    clearBtn: document.getElementById('bg-clear-btn'),
+    fileInput: document.getElementById('bg-file'),
+    state: document.getElementById('bg-state'),
+    message: document.getElementById('bg-message'),
+    getMarkdown: () => editor.value,
+    // 背景の設定・変更・解除の結果はMarkdownだけに反映する（保存・コピー・再読み込みで保持される）。
+    applyMarkdown: (markdown, statusMessage) => {
+      editor.value = markdown;
+      refreshSlidePreview();
+      setStatus(statusMessage, 'success');
+    },
+    // 描画済みの枚数。表示が今のMarkdownに追いついていないときはnull。
+    getRenderedSlideCount: () => (slidePreview.isRenderCurrent(editor.value) ? slidePreview.getSlideCount() : null),
+  });
 
   slidePrintBtn.addEventListener('click', () => {
     if (!ensureSlidesReady()) return;

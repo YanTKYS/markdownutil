@@ -83,6 +83,9 @@
             <option value="uncover">uncover</option>
           </select>
         </div>
+        <div class="toolbar-group" role="group" aria-label="スライドの背景">
+          <button type="button" id="slide-background-btn" class="btn" title="スライドの背景画像（PNG/JPEG）を設定・変更・解除">背景画像</button>
+        </div>
         <div class="toolbar-group" role="group" aria-label="スライドの出力">
           <button type="button" id="slide-export-html-btn" class="btn">HTML出力</button>
           <button type="button" id="slide-export-pptx-btn" class="btn" title="PowerPointで編集できる.pptxを出力（試験機能）">PPTX出力</button>
@@ -140,6 +143,34 @@
     <div class="help-panel-markdown" id="help-panel-markdown" hidden></div>
     <div class="help-panel-marp" id="help-panel-marp" hidden></div>
     <div class="help-panel-presentation" id="help-panel-presentation" hidden></div>
+  </div>
+</dialog>
+
+<dialog class="bg-dialog" id="bg-dialog" aria-labelledby="bg-title">
+  <div class="bg-header">
+    <h2 class="bg-title" id="bg-title">スライドの背景画像</h2>
+    <button type="button" id="bg-close-btn" class="btn btn-subtle btn-icon" aria-label="背景画像の設定を閉じる">×</button>
+  </div>
+  <div class="bg-body">
+    <p class="bg-note">PNG / JPEG の画像を選ぶと、Markdown の中に埋め込まれます（サーバへは送信されません）。保存した Markdown を開き直しても背景は保たれます。</p>
+    <div class="bg-field">
+      <label for="bg-scope" class="bg-label">適用範囲</label>
+      <select id="bg-scope" class="select"></select>
+    </div>
+    <div class="bg-field">
+      <label for="bg-size" class="bg-label">配置</label>
+      <select id="bg-size" class="select">
+        <option value="cover">cover（全面表示・はみ出しはトリミング）</option>
+        <option value="contain">contain（画像全体を表示）</option>
+      </select>
+    </div>
+    <p class="bg-state" id="bg-state"></p>
+    <div class="bg-actions">
+      <button type="button" id="bg-choose-btn" class="btn btn-primary">画像を選んで設定…</button>
+      <button type="button" id="bg-clear-btn" class="btn">解除</button>
+    </div>
+    <input id="bg-file" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" hidden>
+    <p class="bg-message" id="bg-message" role="status" aria-live="polite"></p>
   </div>
 </dialog>
 

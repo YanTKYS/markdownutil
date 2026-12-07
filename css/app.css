@@ -1107,3 +1107,90 @@ body.is-presenting .presenter-view {
     border-color: CanvasText;
   }
 }
+
+/* ---------- 背景画像の設定（ダイアログ。ヘルプと同じ標準の<dialog>） ---------- */
+
+.bg-dialog {
+  width: min(480px, calc(100vw - 48px));
+  max-width: none;
+  max-height: calc(100vh - 48px);
+  margin: auto;
+  padding: 0;
+  color: inherit;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-dialog);
+  overflow: auto;
+}
+
+.bg-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.bg-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-s) var(--space-s) var(--space-l);
+}
+
+.bg-title {
+  margin: 0;
+  font-size: var(--font-size-400);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.bg-header .btn-icon {
+  margin-left: auto;
+}
+
+.bg-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-l) var(--space-l);
+}
+
+.bg-note,
+.bg-state,
+.bg-message {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.bg-note {
+  color: var(--color-text-muted);
+}
+
+.bg-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.bg-label {
+  font-weight: var(--font-weight-semibold);
+}
+
+.bg-state {
+  padding: var(--space-s) var(--space-m);
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-m);
+}
+
+.bg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+.bg-message:empty {
+  display: none;
+}
+
+.bg-message[data-tone="error"] {
+  color: var(--color-danger);
+}
