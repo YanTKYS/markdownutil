@@ -60,6 +60,11 @@ const helpGuidePanel = document.getElementById('help-panel-guide');
 const helpMarkdownPanel = document.getElementById('help-panel-markdown');
 const helpMarpPanel = document.getElementById('help-panel-marp');
 const helpPresentationPanel = document.getElementById('help-panel-presentation');
+const sampleSourceEl = document.getElementById('sample-source');
+const sampleSourceRef = document.getElementById('sample-source-ref');
+const sampleSourceHeading = document.getElementById('sample-source-heading');
+const sampleSourceDesc = document.getElementById('sample-source-desc');
+const sampleSourceMode = document.getElementById('sample-source-mode');
 
 const INITIAL_STATUS = 'ファイルを開くか、Markdownをドラッグ&ドロップしてください。';
 // ファイル名が決まっていないとき（起動直後・クリア後・直接入力）の保存名。
@@ -72,6 +77,9 @@ const state = {
   isExportingPptx: false,
   saveFilename: DEFAULT_SAVE_FILENAME,
   mode: 'doc', // 'doc' | 'slide'
+  // ヘルプの案内からサンプルを開いたときの参照元（{ label, heading, desc }）。それ以外はnull。
+  // 画面表示のためだけにメモリ上で持ち、Markdown・保存ファイル・ストレージへは書き込まない。
+  sampleSource: null,
 };
 
 // 直近のスライド描画で起きたエラー（Marp読み込み失敗・Markdownの解析エラー）。
@@ -204,6 +212,27 @@ function applyModeUI(mode) {
   previewEl.hidden = isSlide;
   slideFrame.hidden = !isSlide;
   slideToolbar.hidden = !isSlide;
+  sampleSourceMode.textContent = isSlide ? '「スライド」タブ' : '「文書」タブ';
+}
+
+/* ---------- サンプルの参照元表示 ---------- */
+
+// 狭い幅（ペインを上下に積む幅。css/app.cssのレスポンシブ参照）では、案内の説明を
+// 閉じた状態で出し、見出しだけを残して編集欄の高さを確保する。
+const NARROW_QUERY = '(max-width: 860px)';
+
+/**
+ * 参照元表示を更新する。sourceがnullなら非表示にする（ファイル読込・クリア・直接入力の
+ * いずれも参照元を持たないため、推測した参照元は出さない）。
+ * @param {{label: string, heading: string, desc: string} | null} source
+ */
+function setSampleSource(source) {
+  state.sampleSource = source;
+  sampleSourceEl.hidden = !source;
+  if (!source) return;
+  sampleSourceHeading.textContent = `ヘルプ「使い方」の${source.heading}の案内（${source.label}）`;
+  sampleSourceDesc.textContent = source.desc;
+  sampleSourceRef.open = !window.matchMedia(NARROW_QUERY).matches;
 }
 
 function switchMode(mode) {
@@ -221,11 +250,14 @@ function switchMode(mode) {
  * @param {string} markdown 新しい本文
  * @param {string} filename 保存時に使うファイル名
  * @param {'doc'|'slide'} [mode] 表示モードも切り替える場合に指定する
+ * @param {{label: string, heading: string, desc: string} | null} [source]
+ *   ヘルプの案内から開いたサンプルの参照元。それ以外（ファイル読込・クリア）はnull
  */
-function replaceEditorContent(markdown, filename, mode) {
+function replaceEditorContent(markdown, filename, mode, source = null) {
   editor.value = markdown;
   state.saveFilename = filename;
   if (mode) applyModeUI(mode);
+  setSampleSource(source);
   refreshActivePreview();
 }
 
@@ -333,7 +365,11 @@ const SAMPLES = {
   slide: { markdown: SLIDE_SAMPLE, filename: 'slide.md', label: 'スライドサンプル' },
 };
 
-function insertSample(mode) {
+/**
+ * @param {'doc'|'slide'} mode
+ * @param {{heading: string, desc: string}} [guide] サンプルを開いたヘルプの案内（見出し・説明）
+ */
+function insertSample(mode, guide) {
   const sample = SAMPLES[mode];
 
   // 変換完了時にeditor.valueを置き換えるため（setConverting()参照）、変換中に
@@ -348,7 +384,8 @@ function insertSample(mode) {
     return;
   }
 
-  replaceEditorContent(sample.markdown, sample.filename, mode);
+  const source = guide ? { label: sample.label, heading: guide.heading, desc: guide.desc } : null;
+  replaceEditorContent(sample.markdown, sample.filename, mode, source);
   help.close();
   setStatus(`${sample.label}を挿入しました`, 'success');
   editor.focus();
@@ -551,6 +588,10 @@ function init() {
   clearBtn.addEventListener('click', clearAll);
 
   editor.addEventListener('input', debouncedRefreshActive);
+  // サンプルを消して空にした後の入力は直接入力として扱い、参照元を残さない。
+  editor.addEventListener('input', () => {
+    if (state.sampleSource && !editor.value.trim()) setSampleSource(null);
+  });
 
   setupDragAndDrop();
   setupSlideControls();
@@ -567,8 +608,8 @@ function init() {
     marpPanel: helpMarpPanel,
     presentationPanel: helpPresentationPanel,
     onStatus: setStatus,
-    onInsertDocumentSample: () => insertSample('doc'),
-    onInsertSlideSample: () => insertSample('slide'),
+    onInsertDocumentSample: (guide) => insertSample('doc', guide),
+    onInsertSlideSample: (guide) => insertSample('slide', guide),
   });
 
   // 初期表示もapplyModeUI()から作る。index.html側の初期状態（hidden属性・is-active）と

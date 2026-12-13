@@ -49,6 +49,16 @@
       <div class="pane-header">
         <label for="editor" class="pane-label">Markdown</label>
       </div>
+      <!-- ヘルプの案内からサンプルを開いたときだけ表示する（このセッション内のみ。Markdownには
+           書き込まない）。参照元（どの案内から開いたか）と現在の表示（文書/スライド）を分けて示す。
+           ファイル読込・クリア・直接入力では表示しない（js/app.jsのsetSampleSource()）。 -->
+      <div class="sample-source" id="sample-source" hidden>
+        <details class="sample-source__ref" id="sample-source-ref" open>
+          <summary class="sample-source__summary"><span class="sample-source__tag">参照元</span> <span id="sample-source-heading"></span></summary>
+          <p class="sample-source__desc" id="sample-source-desc"></p>
+        </details>
+        <p class="sample-source__current"><span class="sample-source__current-tag">現在の表示</span> <span id="sample-source-mode"></span></p>
+      </div>
       <div class="editor-wrap" id="editor-drop-zone">
         <textarea
           id="editor"
