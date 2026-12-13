@@ -38,6 +38,16 @@
   --color-danger-bg: #fdf3f4;
   --color-danger-border: #eeacb2;
 
+  /* 色: ヘルプの案内と、そこから開いたサンプルの参照元表示（まちの店先）だけで使う。
+     深緑は現在の行き先、赤系の枠は参照元。補助色だけで状態を伝えず、必ず文言を併記する。 */
+  --color-market-main: #006351;
+  --color-market-text: #173c30;
+  --color-market-ground: #fff6df;
+  /* 補助色 #e67846 は白地で3:1に届かないため、枠に使う値だけ暗くしている（白地4.2:1）。 */
+  --color-market-ref: #c85a2a;
+  --color-market-ref-text: #9b3a14;
+  --font-guide: "BIZ UDPMincho", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", serif;
+
   /* フォーカスリング（すべての操作要素で共通） */
   --color-focus: #0f6cbd;
 
@@ -1027,22 +1037,6 @@ body.is-presenting .presenter-view {
   color: var(--color-text-muted);
 }
 
-.help-guide__defs {
-  margin: 0;
-  font-size: var(--font-size-200);
-  line-height: 1.7;
-}
-
-.help-guide__defs dt {
-  font-weight: var(--font-weight-semibold);
-  margin-top: var(--space-s);
-}
-
-.help-guide__defs dd {
-  margin: 2px 0 0;
-  color: var(--color-text-muted);
-}
-
 .help-flow {
   display: flex;
   flex-direction: column;
@@ -1074,11 +1068,125 @@ body.is-presenting .presenter-view {
   gap: var(--space-m);
 }
 
-.help-guide__sample-actions {
+.help-guide__text + .help-shops {
+  margin-top: var(--space-s);
+}
+
+/* 「文書」「スライド」の案内（店先）。縞のひさしの下に、案内（明朝・深緑）と
+   その場で試す操作（ゴシック）を一緒に置き、隣の案内とは余白で分ける。 */
+.help-shops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-l);
+}
+
+.help-shop {
   display: flex;
-  gap: var(--space-s);
+  flex-direction: column;
+  padding: calc(var(--space-m) + 6px) var(--space-m) var(--space-m);
+  background:
+    repeating-linear-gradient(90deg, var(--color-market-main) 0 12px, var(--color-market-ground) 12px 24px) top / 100% 6px no-repeat,
+    var(--color-market-ground);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-m);
+  color: var(--color-market-text);
+}
+
+.help-shop__title {
+  margin: 0 0 var(--space-xs);
+  font-family: var(--font-guide);
+  font-size: var(--font-size-400);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-market-main);
+}
+
+.help-shop__desc {
+  flex: 1 1 auto;
+  margin: 0 0 var(--space-m);
+  font-family: var(--font-guide);
+  font-size: var(--font-size-200);
+  line-height: 1.8;
+}
+
+.help-shop__actions {
+  display: flex;
   flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+/* サンプルを開く（現在の行き先を作る操作）だけを深緑の枠で示す。 */
+.help-shop__sample-btn {
+  border-color: var(--color-market-main);
+  color: var(--color-market-main);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* ---------- サンプルの参照元表示（編集欄の上。ヘルプの案内から開いたときだけ） ---------- */
+
+.sample-source {
+  flex: 0 0 auto;
+  padding: var(--space-s) var(--space-l);
+  background: var(--color-market-ground);
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--color-market-text);
+  font-size: var(--font-size-200);
+  line-height: 1.6;
+}
+
+.sample-source[hidden] {
+  display: none;
+}
+
+/* 参照元: 赤系の枠。閉じても見出し（summary）は残る。 */
+.sample-source__ref {
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg);
+  border: 1px solid var(--color-market-ref);
+  border-left-width: 4px;
+  border-radius: var(--radius-m);
+}
+
+.sample-source__summary {
+  cursor: pointer;
+  font-family: var(--font-guide);
+}
+
+.sample-source__summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.sample-source__tag,
+.sample-source__current-tag {
+  display: inline-block;
+  margin-right: var(--space-xs);
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-100);
+  font-weight: var(--font-weight-semibold);
+}
+
+.sample-source__tag {
+  border: 1px solid var(--color-market-ref);
+  color: var(--color-market-ref-text);
+}
+
+.sample-source__desc {
   margin: var(--space-xs) 0 0;
+  font-family: var(--font-guide);
+}
+
+/* 現在の表示: 深緑。参照元の枠の下に分けて置き、モードを切り替えるとここだけが変わる。 */
+.sample-source__current {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-market-main);
+  font-weight: var(--font-weight-semibold);
+}
+
+.sample-source__current-tag {
+  background: var(--color-market-main);
+  color: var(--color-text-on-accent);
 }
 
 /* ---------- 強制カラー（Windowsのハイコントラスト）: 色に頼る表現を補う ---------- */
@@ -1105,6 +1213,12 @@ body.is-presenting .presenter-view {
 
   .status-bar[data-tone="error"] {
     border-color: CanvasText;
+  }
+
+  .sample-source__ref,
+  .sample-source__tag,
+  .sample-source__current-tag {
+    border: 1px solid CanvasText;
   }
 }
 

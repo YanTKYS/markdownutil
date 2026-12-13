@@ -3,8 +3,8 @@
 // 4タブで構成され、コンテンツの保持、タブ切替、開閉、記法例のクリップボードコピーを
 // ここへ集約する。app.jsには要素の受け渡しとボタンの配線程度しか持ち込まない。
 // 載せる内容は「その場で読める使い方・早見表」に収め、README相当の詳細解説は持ち込まない。
-// 「使い方」タブの「サンプルで試す」も、利用者がどちらを選んだかを
-// onInsertDocumentSample / onInsertSlideSample で通知するだけで、サンプル本文の
+// 「使い方」タブの「文書」「スライド」の案内から開くサンプルも、利用者がどちらを選んだかを
+// onInsertDocumentSample / onInsertSlideSample で（案内の見出し・説明とともに）通知するだけで、サンプル本文の
 // 保持やエディタ・Marpへの反映はapp.js（とsamples.js）の責務とする。
 
 import { copyText, COPY_FAILED_MESSAGE } from './clipboard.js';
@@ -135,9 +135,26 @@ const GUIDE_STEPS = [
 const GUIDE_FILE_TYPES = 'Word／Excel／PowerPoint／PDF／CSV／RTF／OpenDocument（.odt/.ods/.odp）／EPUB／Markdown（.md, .txt）など、代表的な形式に対応する（実際に変換できるかどうかは読み込み時にAnyDocが判定する）。';
 const GUIDE_FILE_NOTE = 'スキャンしたページ（文字情報を持たないページ）を含むPDFは、文字として読み取れないため、一部だけが変換されることはなくエラーになる（対象ページが表示される）。その場合は元文書やOCR済みのPDFを利用する。';
 
+// 「文書」「スライド」の案内。それぞれの説明のすぐ下に、対応するサンプルと記法早見表の
+// 入口を置く（説明を読んだその場で試せるようにする）。heading / desc はサンプルを開いたときの
+// 参照元表示（app.js）にもそのまま渡すため、ここが唯一の正本になる。
 const GUIDE_DOC_VS_SLIDE = [
-  { term: '「文書」タブ', desc: '同じMarkdownを、見出し・箇条書き・表などを整形した「読み物」として表示する。' },
-  { term: '「スライド」タブ', desc: '同じMarkdownを「---」で区切り、1枚ずつのスライドとして表示する。Marp独自の記法（テーマ・背景・スピーカーノート等）は「Marp」タブを参照。' },
+  {
+    heading: '「文書」タブ',
+    desc: '同じMarkdownを、見出し・箇条書き・表などを整形した「読み物」として表示する。',
+    sampleLabel: '文書サンプルを開く',
+    sampleCallback: 'onInsertDocumentSample',
+    sheetLabel: 'Markdown記法の早見表',
+    sheetTab: 'markdown',
+  },
+  {
+    heading: '「スライド」タブ',
+    desc: '同じMarkdownを「---」で区切り、1枚ずつのスライドとして表示する。Marp独自の記法（テーマ・背景・スピーカーノート等）は「Marp」タブを参照。',
+    sampleLabel: 'スライドサンプルを開く',
+    sampleCallback: 'onInsertSlideSample',
+    sheetLabel: 'Marp記法の早見表',
+    sheetTab: 'marp',
+  },
 ];
 
 const SAMPLE_INTRO = 'MarkdownUtilの使い方を、実際のMarkdownを編集しながら試せます。';
@@ -218,14 +235,42 @@ function buildList(tag, className, texts) {
   return list;
 }
 
-/** 「使い方」タブの「サンプルで試す」ボタン。押されたことをapp.js側へ通知するだけ。 */
-function buildSampleButton(label, callbackName) {
-  const button = el('button', 'btn help-guide__sample-btn', label);
-  button.type = 'button';
-  button.addEventListener('click', () => {
-    if (typeof els[callbackName] === 'function') els[callbackName]();
+/**
+ * 「文書」「スライド」の案内1件分（店先）。見出し・説明の直下に、その案内に対応する
+ * サンプルを開く操作と記法早見表への切替を置く。サンプルを開いたことはapp.js側へ
+ * 案内の見出し・説明（参照元）とともに通知するだけで、挿入やモード切替はapp.jsの責務。
+ */
+function buildShop(entry, index) {
+  const shop = el('section', 'help-shop');
+  const titleId = `help-shop-title-${index}`;
+  shop.setAttribute('aria-labelledby', titleId);
+
+  const title = el('h4', 'help-shop__title', entry.heading);
+  title.id = titleId;
+  shop.appendChild(title);
+  shop.appendChild(el('p', 'help-shop__desc', entry.desc));
+
+  const actions = el('div', 'help-shop__actions');
+  const sampleBtn = el('button', 'btn help-shop__sample-btn', entry.sampleLabel);
+  sampleBtn.type = 'button';
+  sampleBtn.addEventListener('click', () => {
+    if (typeof els[entry.sampleCallback] === 'function') {
+      els[entry.sampleCallback]({ heading: entry.heading, desc: entry.desc });
+    }
   });
-  return button;
+  actions.appendChild(sampleBtn);
+
+  // 早見表は既存のタブへ切り替えるだけ（内容は複製しない）。
+  const sheetBtn = el('button', 'btn btn-subtle help-shop__sheet-btn', `${entry.sheetLabel}へ`);
+  sheetBtn.type = 'button';
+  sheetBtn.addEventListener('click', () => {
+    setTab(entry.sheetTab);
+    els.tabButtons[entry.sheetTab].focus();
+  });
+  actions.appendChild(sheetBtn);
+
+  shop.appendChild(actions);
+  return shop;
 }
 
 function buildGuidePanel() {
@@ -257,13 +302,10 @@ function buildGuidePanel() {
     ['help-guide__note', GUIDE_FILE_NOTE],
   );
 
-  appendSection(wrap, '「文書」タブと「スライド」タブの違い');
-  const defs = el('dl', 'help-guide__defs');
-  GUIDE_DOC_VS_SLIDE.forEach((entry) => {
-    defs.appendChild(el('dt', null, entry.term));
-    defs.appendChild(el('dd', null, entry.desc));
-  });
-  wrap.appendChild(defs);
+  appendSection(wrap, '「文書」タブと「スライド」タブの違い・サンプルで試す', ['help-guide__text', SAMPLE_INTRO]);
+  const shops = el('div', 'help-shops');
+  GUIDE_DOC_VS_SLIDE.forEach((entry, index) => shops.appendChild(buildShop(entry, index)));
+  wrap.appendChild(shops);
 
   appendSection(
     wrap,
@@ -271,12 +313,6 @@ function buildGuidePanel() {
     ['help-guide__text', WORD_EXPORT_INTRO],
     ['help-guide__note', WORD_EXPORT_NOTE],
   );
-
-  appendSection(wrap, 'サンプルで試す', ['help-guide__text', SAMPLE_INTRO]);
-  const sampleActions = el('div', 'help-guide__sample-actions');
-  sampleActions.appendChild(buildSampleButton('文書サンプルを開く', 'onInsertDocumentSample'));
-  sampleActions.appendChild(buildSampleButton('スライドサンプルを開く', 'onInsertSlideSample'));
-  wrap.appendChild(sampleActions);
 
   return wrap;
 }
@@ -385,7 +421,8 @@ export function close() {
  *   tabPresentationBtn: HTMLButtonElement,
  *   guidePanel: HTMLElement, markdownPanel: HTMLElement, marpPanel: HTMLElement, presentationPanel: HTMLElement,
  *   onStatus?: (message: string, tone: string) => void,
- *   onInsertDocumentSample?: () => void, onInsertSlideSample?: () => void,
+ *   onInsertDocumentSample?: (source: {heading: string, desc: string}) => void,
+ *   onInsertSlideSample?: (source: {heading: string, desc: string}) => void,
  * }} elements
  */
 export function init(elements) {
