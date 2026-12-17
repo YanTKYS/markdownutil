@@ -59818,6 +59818,97 @@
    *   debugging the raw PptxGenJS output, otherwise Microsoft PowerPoint may reject the file.
    * @returns {Promise<Blob>} - Returns the generated PPTX Blob
    */
+
+  // [MarkdownUtil patch #53] ここから: 同一画像パーツの共有（tools/patch-dom-to-pptx.mjs）
+  function mdutilFnv1a(bytes) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < bytes.length; i++) {
+      hash ^= bytes[i];
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return hash.toString(16);
+  }
+
+  function mdutilSameBytes(a, b) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+
+  // 「../media/x.png」等の相対参照を、ZIP内の絶対パス（ppt/media/x.png）へ解決する。
+  function mdutilResolve(baseDir, target) {
+    const parts = (target.startsWith('/') ? target.slice(1) : baseDir + '/' + target).split('/');
+    const out = [];
+    for (const part of parts) {
+      if (part === '' || part === '.') continue;
+      if (part === '..') out.pop();
+      else out.push(part);
+    }
+    return out.join('/');
+  }
+
+  function mdutilRelative(baseDir, path) {
+    const from = baseDir.split('/').filter(Boolean);
+    const to = path.split('/');
+    let i = 0;
+    while (i < from.length && i < to.length - 1 && from[i] === to[i]) i++;
+    return '../'.repeat(from.length - i) + to.slice(i).join('/');
+  }
+
+  async function mdutilDedupeMedia(zip) {
+    const media = zip.file(/^ppt\/media\/[^/]+$/);
+    const groups = new Map(); // 拡張子・長さ・ハッシュ -> [{ name, bytes }]
+    const replace = new Map(); // 重複パーツ -> 残すパーツ
+    for (const file of media) {
+      const bytes = await file.async('uint8array');
+      const ext = file.name.split('.').pop().toLowerCase();
+      const key = ext + ':' + bytes.length + ':' + mdutilFnv1a(bytes);
+      const group = groups.get(key) || [];
+      const same = group.find((entry) => mdutilSameBytes(entry.bytes, bytes));
+      if (same) replace.set(file.name, same.name);
+      else group.push({ name: file.name, bytes });
+      groups.set(key, group);
+    }
+    if (replace.size === 0) return 0;
+
+    const relsFiles = zip.file(/\.rels$/);
+    for (const relsFile of relsFiles) {
+      // ppt/slides/_rels/slide1.xml.rels の参照元は ppt/slides
+      const baseDir = relsFile.name.replace(/(^|\/)_rels\/[^/]+$/, '');
+      const xml = await relsFile.async('string');
+      let changed = false;
+      const updated = xml.replace(/<Relationship\b[^>]*>/g, (tag) => {
+        if (/TargetMode="External"/.test(tag)) return tag;
+        const match = tag.match(/Target="([^"]+)"/);
+        if (!match) return tag;
+        const canonical = replace.get(mdutilResolve(baseDir, match[1]));
+        if (!canonical) return tag;
+        changed = true;
+        return tag.replace(match[0], 'Target="' + mdutilRelative(baseDir, canonical) + '"');
+      });
+      if (changed) zip.file(relsFile.name, updated);
+    }
+
+    // 参照が残っていない重複パーツだけを削除する。
+    const remaining = new Set();
+    for (const relsFile of zip.file(/\.rels$/)) { // 付け替えた後の内容を読み直す
+      const baseDir = relsFile.name.replace(/(^|\/)_rels\/[^/]+$/, '');
+      const xml = await relsFile.async('string');
+      for (const match of xml.matchAll(/<Relationship\b[^>]*Target="([^"]+)"[^>]*>/g)) {
+        if (!/TargetMode="External"/.test(match[0])) remaining.add(mdutilResolve(baseDir, match[1]));
+      }
+    }
+    let removed = 0;
+    for (const duplicate of replace.keys()) {
+      if (!remaining.has(duplicate)) {
+        zip.remove(duplicate);
+        removed++;
+      }
+    }
+    return removed;
+  }
+  // [MarkdownUtil patch #53] ここまで
+
   async function exportToPptx(target, options = {}) {
     const resolvePptxConstructor = (pkg) => {
       if (!pkg) return null;
@@ -59886,6 +59977,11 @@
 
     const elements = Array.isArray(target) ? target : [target];
 
+    // [MarkdownUtil patch #53] 共通背景を持つレイアウト（スライドマスター側に背景を1つだけ置く）
+    if (options.mdutilMaster && options.mdutilMaster.data) {
+      pptx.defineSlideMaster({ title: options.mdutilMaster.title, background: { data: options.mdutilMaster.data } });
+    }
+
     let slideIndex = 0;
     const slideAnimations = {};
     const slideTransitions = {};
@@ -59901,7 +59997,9 @@
         slideTransitions[slideIndex] = transition;
       }
 
-      const slide = pptx.addSlide();
+      // [MarkdownUtil patch #53] 共通背景のスライドは、背景を持つレイアウトで作る
+      const useMaster = Boolean(options.mdutilMaster && root.hasAttribute && root.hasAttribute('data-mdutil-master'));
+      const slide = pptx.addSlide(useMaster ? { masterName: options.mdutilMaster.title } : undefined);
       const slideOptions = {
         ...extendedOptions,
         _slideIndex: slideIndex,
@@ -60099,6 +60197,7 @@
         finalBlob = initialBlob;
       } else {
         const zip = await JSZip.loadAsync(initialBlob);
+        await mdutilDedupeMedia(zip); // [MarkdownUtil patch #53]
         await normalizePptxZip(zip, extendedOptions);
         finalBlob = await zip.generateAsync({
           type: 'blob',

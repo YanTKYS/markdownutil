@@ -233,3 +233,113 @@ test('補助関数: 同じ行に並ぶブロック（2列の配置）の手前�
 
   assert.equal(widenedWidth(helpers, { nodeType: 3, parentElement: left }, { left: 70, right: 370, top: 100, bottom: 140 }), 310);
 });
+
+/* ---- #53: 共通背景のマスター化・同一画像パーツの共有 ---- */
+
+test('pickCommonBackground: 2枚以上で完全に同じ背景を共通背景として選ぶ', async () => {
+  const { pickCommonBackground } = await import('../js/pptx-export.js');
+  const bg = (image, extra = {}) => ({ image, size: 'cover', position: '50% 50%', repeat: 'no-repeat', color: 'rgb(255, 255, 255)', ...extra });
+  const common = bg('url("data:image/png;base64,AAA")');
+  const own = bg('url("data:image/jpeg;base64,BBB")', { size: 'contain' });
+
+  const picked = pickCommonBackground([common, common, own, null, common, own]);
+  assert.deepEqual(picked.indexes, [0, 1, 4]);
+  // 1枚だけの背景、背景色の違うスライドは含めない
+  assert.equal(pickCommonBackground([common, own, null]), null);
+  assert.deepEqual(pickCommonBackground([common, common, bg(common.image, { color: 'rgb(0, 0, 0)' })]).indexes, [0, 1]);
+  // 1枚の画像で表せない背景（複数画像・中央以外・繰り返すcontain）は対象外
+  assert.equal(pickCommonBackground([bg('url(a.png), url(b.png)'), bg('url(a.png), url(b.png)')]), null);
+  assert.equal(pickCommonBackground([bg(common.image, { position: '0% 0%' }), bg(common.image, { position: '0% 0%' })]), null);
+  assert.equal(pickCommonBackground([bg(common.image, { size: 'contain', repeat: 'repeat' }), bg(common.image, { size: 'contain', repeat: 'repeat' })]), null);
+});
+
+/** dom-to-pptxのバンドルから、#53で追加した補助関数を取り出す。 */
+async function loadMediaHelpers() {
+  const bundle = readFileSync(new URL('../vendor/dom-to-pptx/dom-to-pptx.bundle.js', import.meta.url), 'utf8');
+  const { MEDIA_PATCH_MARKER } = await import('../tools/patch-dom-to-pptx.mjs');
+  const start = bundle.indexOf(`// ${MEDIA_PATCH_MARKER} ここから`);
+  const end = bundle.indexOf(`// ${MEDIA_PATCH_MARKER} ここまで`);
+  assert.ok(start >= 0 && end > start, '#53の補助関数が見つからない');
+  return new Function(`${bundle.slice(start, end)}\nreturn { mdutilDedupeMedia, mdutilResolve, mdutilRelative };`)();
+}
+
+/** JSZipと同じ呼び出し方（file(name|RegExp, [content]) / remove / async）だけを持つ模擬ZIP。 */
+function fakeZip(entries) {
+  const files = new Map(Object.entries(entries));
+  const handle = (name) => ({
+    name,
+    async: async (type) => (type === 'string' ? files.get(name) : files.get(name)),
+  });
+  return {
+    files,
+    file(arg, content) {
+      if (arg instanceof RegExp) return [...files.keys()].filter((name) => arg.test(name)).map(handle);
+      if (content !== undefined) { files.set(arg, content); return this; }
+      return files.has(arg) ? handle(arg) : null;
+    },
+    remove(name) { files.delete(name); },
+  };
+}
+
+const rels = (...targets) => `<?xml version="1.0"?><Relationships>${targets
+  .map((t, i) => `<Relationship Id="rId${i + 1}" Type="x" Target="${t}"${t.startsWith('http') ? ' TargetMode="External"' : ''}/>`)
+  .join('')}</Relationships>`;
+
+test('vendor/dom-to-pptx: #53の修正（画像パーツの共有・共通背景のレイアウト）が適用されている', async () => {
+  const bundle = readFileSync(new URL('../vendor/dom-to-pptx/dom-to-pptx.bundle.js', import.meta.url), 'utf8');
+  const { MEDIA_PATCH_MARKER } = await import('../tools/patch-dom-to-pptx.mjs');
+
+  // 補助関数（開始・終了）＋レイアウト定義・スライド作成・出力時の共有の呼び出し
+  assert.equal(bundle.split(MEDIA_PATCH_MARKER).length - 1, 5);
+  assert.match(bundle, /pptx\.defineSlideMaster\(\{ title: options\.mdutilMaster\.title, background: \{ data: options\.mdutilMaster\.data \} \}\)/);
+  assert.match(bundle, /await mdutilDedupeMedia\(zip\);[^\n]*\n\s*await normalizePptxZip\(zip, extendedOptions\);/);
+});
+
+test('mdutilDedupeMedia: 同一バイト列の画像を1つにまとめ、参照を付け替え、異なる画像は残す', async () => {
+  const { mdutilDedupeMedia } = await loadMediaHelpers();
+  const A = Uint8Array.from([1, 2, 3, 4]);
+  const A2 = Uint8Array.from([1, 2, 3, 4]); // Aと同じ内容の別パーツ
+  const B = Uint8Array.from([1, 2, 3, 5]); // 長さは同じで内容が違う
+  const zip = fakeZip({
+    'ppt/media/image-1-1.png': A,
+    'ppt/media/image-2-1.png': A2,
+    'ppt/media/image-3-1.png': B,
+    'ppt/media/Layout-image-1.png': Uint8Array.from([1, 2, 3, 4]),
+    'ppt/slides/_rels/slide1.xml.rels': rels('../media/image-1-1.png', '../slideLayouts/slideLayout2.xml'),
+    'ppt/slides/_rels/slide2.xml.rels': rels('../media/image-2-1.png', 'https://example.com/x.png'),
+    'ppt/slides/_rels/slide3.xml.rels': rels('../media/image-3-1.png'),
+    'ppt/slideLayouts/_rels/slideLayout2.xml.rels': rels('../media/Layout-image-1.png'),
+  });
+
+  const removed = await mdutilDedupeMedia(zip);
+
+  assert.equal(removed, 2);
+  assert.deepEqual([...zip.files.keys()].filter((n) => n.startsWith('ppt/media/')).sort(), ['ppt/media/image-1-1.png', 'ppt/media/image-3-1.png']);
+  assert.match(zip.files.get('ppt/slides/_rels/slide2.xml.rels'), /Target="\.\.\/media\/image-1-1\.png"/);
+  assert.match(zip.files.get('ppt/slides/_rels/slide2.xml.rels'), /Target="https:\/\/example\.com\/x\.png" TargetMode="External"/);
+  assert.match(zip.files.get('ppt/slides/_rels/slide3.xml.rels'), /image-3-1\.png/, '異なる画像を統合している');
+  assert.match(zip.files.get('ppt/slideLayouts/_rels/slideLayout2.xml.rels'), /Target="\.\.\/media\/image-1-1\.png"/);
+  assert.match(zip.files.get('ppt/slides/_rels/slide1.xml.rels'), /slideLayout2\.xml/);
+});
+
+test('mdutilDedupeMedia: 拡張子の違う同一バイト列は統合しない（Content Typesの整合を保つ）', async () => {
+  const { mdutilDedupeMedia } = await loadMediaHelpers();
+  const zip = fakeZip({
+    'ppt/media/a.png': Uint8Array.from([9, 9]),
+    'ppt/media/b.jpeg': Uint8Array.from([9, 9]),
+    'ppt/slides/_rels/slide1.xml.rels': rels('../media/a.png', '../media/b.jpeg'),
+  });
+
+  assert.equal(await mdutilDedupeMedia(zip), 0);
+  assert.equal(zip.files.size, 3);
+});
+
+test('mdutilResolve / mdutilRelative: 参照元フォルダからの相対パスを正しく解決・生成する', async () => {
+  const { mdutilResolve, mdutilRelative } = await loadMediaHelpers();
+
+  assert.equal(mdutilResolve('ppt/slides', '../media/x.png'), 'ppt/media/x.png');
+  assert.equal(mdutilResolve('ppt', 'media/x.png'), 'ppt/media/x.png');
+  assert.equal(mdutilResolve('ppt/slides', '/ppt/media/x.png'), 'ppt/media/x.png');
+  assert.equal(mdutilRelative('ppt/slideLayouts', 'ppt/media/x.png'), '../media/x.png');
+  assert.equal(mdutilRelative('ppt', 'ppt/media/x.png'), 'media/x.png');
+});
