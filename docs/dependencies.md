@@ -9,6 +9,7 @@ MarkdownUtilが同梱している外部ライブラリの管理方針をまと�
 | id | ライブラリ | 用途 |
 | --- | --- | --- |
 | `anydoc` | AnyDoc WASM（`@firecrawl/anydoc-wasm`） | 文書 → Markdown変換 |
+| `pdf-inspector` | PDF Inspector WASM（`@firecrawl/pdf-inspector-wasm`） | PDFの部分変換（画像のみのページを除く） |
 | `markdown-it` | markdown-it | Markdownプレビュー |
 | `marp` | Marp Core（`@marp-team/marp-core`） | スライド表示 |
 | `docx` | docx | Word出力 |
@@ -58,6 +59,21 @@ npm配布物の3ファイル（`anydoc_wasm.js` / `anydoc_wasm_bg.wasm` / `anydo
 - 取得元: `https://registry.npmjs.org/@firecrawl/anydoc-wasm/-/anydoc-wasm-<version>.tgz`
 - 配置先: `vendor/anydoc/`
 - バージョン確認: `vendor/anydoc/package.json`の`version`
+
+### PDF Inspector WASM
+
+AnyDocと同じく、npm配布物の3ファイル（`pdf_inspector_wasm.js` / `pdf_inspector_wasm_bg.wasm` /
+`pdf_inspector_wasm.d.ts`）を**同一リリースから同時に取得**し、`package.json` / `LICENSE` / `README.md`
+（`UPSTREAM_README.md`として配置）もあわせて取り込みます。再バンドル・改変はしません。
+`js/pdf-partial.js`が、画像のみのページを含むPDFの部分変換を選んだときだけ動的importで読み込みます。
+
+- 取得元: `https://registry.npmjs.org/@firecrawl/pdf-inspector-wasm/-/pdf-inspector-wasm-<version>.tgz`
+- 配置先: `vendor/pdf-inspector/`
+- バージョン確認: `vendor/pdf-inspector/package.json`の`version`
+
+AnyDocを更新した場合は、AnyDocが内部で使うpdf-inspectorと出力・OCR要否の判定が一致するかを、
+`test/converter-wasm.test.js`の部分変換のテスト（文字・画像混在の架空PDF）で確認してください。
+v0.9.2の時点（AnyDoc 0.2.5・pdf-inspector-wasm 1.27.2）では、同じPDFに対する出力と判定が一致しています。
 
 ### markdown-it
 
