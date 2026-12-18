@@ -44,30 +44,53 @@ export function splitPages(markdown) {
   return sections;
 }
 
+const FULL = { all: true }; // 確認・記録では全ページを示す（省略しない）
+
 /**
  * 変換したページと除外したページから、Markdownを組み立てる。
  * 冒頭に除外したページを元のページ番号で明記し、除外した位置にも短い注記を残す
  * （保存・コピーした後も、どこが欠けているか分かるようにするため）。
+ * 除外の理由は2種類を区別する：AnyDocが画像のみと判定したページ（imageOnly）と、
+ * 抽出してみて文字が得られなかったページ（unreadable。画像のみとは限らない）。
  * @param {Map<number, string>} sections 変換できたページ（ページ番号 → 本文）
  * @param {number} pageCount 総ページ数
- * @param {number[]} excluded 除外したページ（1始まり）
+ * @param {number[]} imageOnly 画像のみと判定されて除外したページ（1始まり）
+ * @param {number[]} [unreadable] 文字を抽出できずに除外したページ（1始まり）
  */
-export function buildPartialMarkdown(sections, pageCount, excluded) {
-  const excludedSet = new Set(excluded);
+export function buildPartialMarkdown(sections, pageCount, imageOnly, unreadable = []) {
+  const reasonOf = new Map();
+  imageOnly.forEach((page) => reasonOf.set(page, 'image'));
+  unreadable.forEach((page) => { if (!reasonOf.has(page)) reasonOf.set(page, 'unreadable'); });
+  const LABEL = { image: '画像のみのページのため未変換', unreadable: '文字を抽出できなかったため未変換' };
+
+  const pagesOf = (reason) => [...reasonOf].filter(([, r]) => r === reason).map(([page]) => page);
+  const reasons = [];
+  if (pagesOf('image').length > 0) {
+    reasons.push(`${formatPageRanges(pagesOf('image'), FULL)}ページ目は文字として読み取れない画像のみのページのため`);
+  }
+  if (pagesOf('unreadable').length > 0) {
+    reasons.push(`${formatPageRanges(pagesOf('unreadable'), FULL)}ページ目は文字を抽出できなかったため`);
+  }
   const parts = [
     `> **注意：このMarkdownは、PDFの一部のページを含みません。** 全${pageCount}ページのうち、`
-      + `${formatPageRanges(excluded)}ページ目は文字として読み取れない画像のみのページのため、変換していません（OCRには対応していません）。`
+      + `${reasons.join('、')}、変換していません（OCRには対応していません）。`
       + '内容は元の文書かOCR済みのPDFで確認してください。',
   ];
+
   let run = [];
+  let runReason = null;
   const flushRun = () => {
     if (run.length > 0) {
-      parts.push(`> 〔${formatPageRanges(run)}ページ目：画像のみのページのため未変換〕`);
+      parts.push(`> 〔${formatPageRanges(run, FULL)}ページ目：${LABEL[runReason]}〕`);
       run = [];
+      runReason = null;
     }
   };
   for (let page = 1; page <= pageCount; page++) {
-    if (excludedSet.has(page)) {
+    const reason = reasonOf.get(page);
+    if (reason) {
+      if (runReason && reason !== runReason) flushRun();
+      runReason = reason;
       run.push(page);
       continue;
     }
@@ -114,5 +137,5 @@ export async function convertPdfExcludingPages(partial) {
   if (excluded.length >= pageCount) {
     throw new ConversionError('このPDFからは文字として読み取れるページが見つかりませんでした（OCRには対応していません）。元の文書かOCR済みのPDFを開いてください。', { code: 'needsOcr' });
   }
-  return { markdown: buildPartialMarkdown(sections, pageCount, excluded), excluded, extra };
+  return { markdown: buildPartialMarkdown(sections, pageCount, [...confirmed], extra), excluded, extra };
 }

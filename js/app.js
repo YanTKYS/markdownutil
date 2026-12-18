@@ -308,7 +308,7 @@ async function handleFile(file) {
  * プレビューを変更しない。抽出してみて文字を得られないページが他にも見つかった場合は、改めて確認する。
  */
 async function convertPdfPartiallyWithConsent(file, partial) {
-  const pagesText = formatPageRanges(partial.pages);
+  const pagesText = formatPageRanges(partial.pages, { all: true }); // 了承するページはすべて示す
   const proceed = await confirmDialog.ask({
     title: '画像のみのページがあります',
     message: `「${file.name}」の全${partial.pageCount}ページのうち、${pagesText}ページ目は文字として読み取れない画像のみのページです（OCRには対応していません）。\n`
@@ -326,8 +326,8 @@ async function convertPdfPartiallyWithConsent(file, partial) {
   if (result.extra.length > 0) {
     const again = await confirmDialog.ask({
       title: '他にも読み取れないページがあります',
-      message: `変換してみたところ、${formatPageRanges(result.extra)}ページ目からも文字を読み取れませんでした。\n`
-        + `合わせて${formatPageRanges(result.excluded)}ページ目（全${partial.pageCount}ページ中）を除いた内容で読み込みますか？`,
+      message: `変換してみたところ、${formatPageRanges(result.extra, { all: true })}ページ目からも文字を抽出できませんでした。\n`
+        + `合わせて${formatPageRanges(result.excluded, { all: true })}ページ目（全${partial.pageCount}ページ中）を除いた内容で読み込みますか？`,
       confirmLabel: '読み込む',
     });
     if (!again) {
@@ -336,7 +336,12 @@ async function convertPdfPartiallyWithConsent(file, partial) {
     }
   }
   replaceEditorContent(result.markdown, deriveSaveFilename(file.name));
-  setStatus(`${file.name} → Markdown変換完了（一部のみ：${formatPageRanges(result.excluded)}ページ目は画像のみのため除外。冒頭に記載）`, 'success');
+  // ステータス欄は短い通知なので、ページが多い場合は従来どおり先頭の一部だけを示す（全ページは冒頭に記載）。
+  const imageOnly = result.excluded.filter((page) => !result.extra.includes(page));
+  const detail = result.extra.length > 0
+    ? `${formatPageRanges(imageOnly)}ページ目は画像のみ、${formatPageRanges(result.extra)}ページ目は文字を抽出できなかったため除外`
+    : `${formatPageRanges(result.excluded)}ページ目は画像のみのため除外`;
+  setStatus(`${file.name} → Markdown変換完了（一部のみ：${detail}。冒頭に記載）`, 'success');
 }
 
 /* ---------- コピー / 保存 / クリア ---------- */

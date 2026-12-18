@@ -213,7 +213,8 @@ test('pdf: 確認したページ以外にも文字を得られないページが
 
   assert.deepEqual(result.extra, [5]);
   assert.deepEqual(result.excluded, [2, 3, 5]);
-  assert.match(result.markdown, /〔5ページ目/);
+  assert.match(result.markdown, /〔5ページ目：文字を抽出できなかったため未変換〕/);
+  assert.match(result.markdown, /2〜3ページ目は文字として読み取れない画像のみのページのため、5ページ目は文字を抽出できなかったため/);
 });
 
 test('pdf: 部分変換でも文字のページが1つも得られなければ、変換不可として案内する', async () => {
