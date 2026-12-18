@@ -11,6 +11,15 @@
       "purpose": "文書 → Markdown変換"
     },
     {
+      "id": "pdf-inspector",
+      "displayName": "PDF Inspector WASM",
+      "npmPackage": "@firecrawl/pdf-inspector-wasm",
+      "version": "1.27.2",
+      "path": "vendor/pdf-inspector",
+      "license": "MIT",
+      "purpose": "PDFの部分変換（画像のみのページを除く）"
+    },
+    {
       "id": "markdown-it",
       "displayName": "markdown-it",
       "npmPackage": "markdown-it",

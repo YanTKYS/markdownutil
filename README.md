@@ -9,6 +9,7 @@ Word・Excel・PowerPoint・PDF・CSV・RTF・OpenDocument等の文書を、サ�
 ## 主な機能
 
 - AnyDoc WASMによる、ブラウザ内・完全ローカルの文書 → Markdown変換
+- 画像のみのページを含むPDFは、確認のうえ文字として読めるページだけを変換（除外したページ番号をMarkdownに明記。OCRは非対応）
 - Markdown編集（`textarea`）とMarkdownプレビュー（`markdown-it`。生HTMLは無効化した
   安全側の設定）
 - Marp Coreによるスライドプレビュー・HTML出力・印刷（PDF化）・プレゼン表示（発表者ビュー付き）
@@ -52,6 +53,7 @@ AnyDoc WASM経由でMarkdownへ変換します。`.md` / `.markdown` / `.txt` �
 | ライブラリ | バージョン | 用途 |
 | --- | --- | --- |
 | AnyDoc WASM | 0.2.5 | 文書 → Markdown変換 |
+| PDF Inspector WASM | 1.27.2 | PDFの部分変換（画像のみのページを除く。使うときだけ読み込み） |
 | markdown-it | 15.0.0 | Markdownプレビュー |
 | Marp Core | 4.4.0 | スライド表示 |
 | docx | 9.16.2 | Word出力 |
@@ -84,7 +86,7 @@ IIS等の静的Webサーバの公開フォルダへ配置するだけで利用�
 MarkdownUtil自身のコード（`index.html` / `js/` / `css/` / `test/` / `tools/`）および自作の文書（`README.md` /
 `docs/`）は、[MIT License](LICENSE)（Copyright (c) 2026 YanTKYS）のもとで公開しています。
 
-`vendor/`配下の同梱ライブラリ（AnyDoc WASM・markdown-it・Marp Core・docx・dom-to-pptx）と、そのバンドルに
+`vendor/`配下の同梱ライブラリ（AnyDoc WASM・PDF Inspector WASM・markdown-it・Marp Core・docx・dom-to-pptx）と、そのバンドルに
 含まれる依存ライブラリは本ライセンスの対象外で、それぞれの元のライセンスに従います。
 ライセンス全文は`vendor/`各配下の`LICENSE`と[`LICENSES/`](LICENSES/)、一覧は
 [`LICENSES/THIRD_PARTY_NOTICES.md`](LICENSES/THIRD_PARTY_NOTICES.md)を参照してください。

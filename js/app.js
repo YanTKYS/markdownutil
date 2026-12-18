@@ -4,12 +4,14 @@
 // 文書変換の詳細はconverter.js、通常プレビューの詳細はpreview.js、
 // スライドプレビューの詳細はslide-preview.jsに委ね、ここでは呼び出しと画面更新のみ行う。
 
-import { convertToMarkdown, isTextFile, getExtension, ConversionError, preload, PICKER_EXTENSIONS_HINT } from './converter.js';
+import { convertToMarkdown, isTextFile, getExtension, ConversionError, preload, PICKER_EXTENSIONS_HINT, formatPageRanges } from './converter.js';
+import { convertPdfExcludingPages } from './pdf-partial.js';
 import { updatePreview } from './preview.js';
 import * as slidePreview from './slide-preview.js';
 import * as presenter from './presenter.js';
 import * as help from './help.js';
 import * as slideBackground from './slide-background-ui.js';
+import * as confirmDialog from './confirm-dialog.js';
 import { DOCUMENT_SAMPLE, SLIDE_SAMPLE } from './samples.js';
 import { buildDocxBlob, WordExportError } from './word-export.js';
 import { buildPptxBlob, PptxExportError } from './pptx-export.js';
@@ -273,7 +275,17 @@ async function handleFile(file) {
       setStatus(`${file.name} を読み込みました`, 'success');
     } else {
       setStatus(`${file.name} を変換しています。完了するまで編集やファイル操作はできません。`, 'busy');
-      const markdown = await convertToMarkdown(file);
+      let markdown;
+      try {
+        markdown = await convertToMarkdown(file);
+      } catch (error) {
+        // 画像のみのページを含むPDFは、利用者が了承した場合だけ残りのページを変換する。
+        if (error instanceof ConversionError && error.partial) {
+          await convertPdfPartiallyWithConsent(file, error.partial);
+          return;
+        }
+        throw error;
+      }
       replaceEditorContent(markdown, deriveSaveFilename(file.name));
       setStatus(`${file.name} → Markdown変換完了`, 'success');
     }
@@ -288,6 +300,48 @@ async function handleFile(file) {
   } finally {
     setConverting(false);
   }
+}
+
+/**
+ * 画像のみのページ（OCRが必要なページ）を含むPDFについて、除外するページを示して確認し、
+ * 続行が選ばれた場合だけ残りのページを変換する。キャンセル・失敗の場合は、エディタ・ファイル名・
+ * プレビューを変更しない。抽出してみて文字を得られないページが他にも見つかった場合は、改めて確認する。
+ */
+async function convertPdfPartiallyWithConsent(file, partial) {
+  const pagesText = formatPageRanges(partial.pages, { all: true }); // 了承するページはすべて示す
+  const proceed = await confirmDialog.ask({
+    title: '画像のみのページがあります',
+    message: `「${file.name}」の全${partial.pageCount}ページのうち、${pagesText}ページ目は文字として読み取れない画像のみのページです（OCRには対応していません）。\n`
+      + '「変換を続行」を選ぶと、これらのページは出力せず、残りのページだけを元の順序で変換します。'
+      + '除外したページの番号は、Markdownの冒頭に記載します。',
+    confirmLabel: '変換を続行',
+  });
+  if (!proceed) {
+    setStatus(`${file.name} の変換をキャンセルしました（${pagesText}ページ目が画像のみのページです）。編集中の内容は変更していません。`, 'info');
+    return;
+  }
+
+  setStatus(`${file.name} の画像のみのページを除いて変換しています。完了するまで編集やファイル操作はできません。`, 'busy');
+  const result = await convertPdfExcludingPages(partial);
+  if (result.extra.length > 0) {
+    const again = await confirmDialog.ask({
+      title: '他にも読み取れないページがあります',
+      message: `変換してみたところ、${formatPageRanges(result.extra, { all: true })}ページ目からも文字を抽出できませんでした。\n`
+        + `合わせて${formatPageRanges(result.excluded, { all: true })}ページ目（全${partial.pageCount}ページ中）を除いた内容で読み込みますか？`,
+      confirmLabel: '読み込む',
+    });
+    if (!again) {
+      setStatus(`${file.name} の変換をキャンセルしました。編集中の内容は変更していません。`, 'info');
+      return;
+    }
+  }
+  replaceEditorContent(result.markdown, deriveSaveFilename(file.name));
+  // ステータス欄は短い通知なので、ページが多い場合は従来どおり先頭の一部だけを示す（全ページは冒頭に記載）。
+  const imageOnly = result.excluded.filter((page) => !result.extra.includes(page));
+  const detail = result.extra.length > 0
+    ? `${formatPageRanges(imageOnly)}ページ目は画像のみ、${formatPageRanges(result.extra)}ページ目は文字を抽出できなかったため除外`
+    : `${formatPageRanges(result.excluded)}ページ目は画像のみのため除外`;
+  setStatus(`${file.name} → Markdown変換完了（一部のみ：${detail}。冒頭に記載）`, 'success');
 }
 
 /* ---------- コピー / 保存 / クリア ---------- */
@@ -595,6 +649,13 @@ function init() {
 
   setupDragAndDrop();
   setupSlideControls();
+  confirmDialog.init({
+    dialog: document.getElementById('confirm-dialog'),
+    title: document.getElementById('confirm-title'),
+    message: document.getElementById('confirm-message'),
+    confirmBtn: document.getElementById('confirm-ok-btn'),
+    cancelBtn: document.getElementById('confirm-cancel-btn'),
+  });
   help.init({
     openBtn: helpBtn,
     dialog: helpDialog,

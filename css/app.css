@@ -1308,3 +1308,10 @@ body.is-presenting .presenter-view {
 .bg-message[data-tone="error"] {
   color: var(--color-danger);
 }
+
+/* 確認ダイアログ（PDFの部分変換など）。背景画像のダイアログと同じ部品を使う。 */
+.confirm-message {
+  margin: 0;
+  line-height: 1.7;
+  white-space: pre-line;
+}

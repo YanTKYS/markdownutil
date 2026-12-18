@@ -21,6 +21,7 @@ import { buildDocxBlob } from '../js/word-export.js';
 import { createMarkdownIt } from '../js/markdown-engine.js';
 import { buildZip } from './helpers/zip-write.js';
 import { buildPdf } from './helpers/pdf-write.js';
+import { convertPdfExcludingPages } from '../js/pdf-partial.js';
 
 /** file:URLだけをディスク読み込みへ振り替える（wasmのfetchを成立させるため）。 */
 function installWasmFetch() {
@@ -150,6 +151,88 @@ test('pdf: 全ページがスキャンの場合もneedsOcrで、単独ページ�
 
   assert.equal(error.code, 'needsOcr');
   assert.match(error.message, /1ページ目（全1ページ中）/);
+});
+
+/* ---- PDFの部分変換（#55）: 実際のAnyDoc WASMとpdf-inspector WASMを使う ---- */
+
+test('pdf: 一部のページだけが画像のみなら、部分変換の候補（ページ・総ページ数）を持つ', async () => {
+  ensureWasmFetch();
+  const error = await convertToMarkdown(fileOf('mixed.pdf', buildPdf(['text', 'image', 'text']))).catch((e) => e);
+  const mixed = await convertToMarkdown(fileOf('mixed.pdf', buildPdf(['text', 'image', 'image', 'text', 'image', 'text']))).catch((e) => e);
+
+  // 3ページのうち1ページだけが画像の場合、AnyDocは文書全体を文字のPDFとして変換する（エラーにならない）
+  assert.equal(typeof error, 'string');
+  assert.equal(mixed.code, 'needsOcr');
+  assert.deepEqual(mixed.partial.pages, [2, 3, 5]);
+  assert.equal(mixed.partial.pageCount, 6);
+  assert.ok(mixed.partial.bytes instanceof Uint8Array);
+});
+
+test('pdf: 全ページが画像のみ・暗号化等の他のエラーは、部分変換の候補を持たない', async () => {
+  ensureWasmFetch();
+  const allImages = await convertToMarkdown(fileOf('scan.pdf', buildPdf(['image', 'image']))).catch((e) => e);
+  const broken = await convertToMarkdown(fileOf('broken.pdf', encode('%PDF-1.4 broken'))).catch((e) => e);
+
+  assert.equal(allImages.code, 'needsOcr');
+  assert.equal(allImages.partial, null);
+  assert.notEqual(broken.code, 'needsOcr');
+  assert.equal(broken.partial, null);
+});
+
+test('pdf: 部分変換は、文字のページを元の順序で出力し、除外したページを冒頭と元の位置に明記する', async () => {
+  ensureWasmFetch();
+  const error = await convertToMarkdown(fileOf('mixed.pdf', buildPdf(['text', 'image', 'image', 'text', 'image', 'text']))).catch((e) => e);
+  const result = await convertPdfExcludingPages(error.partial);
+  const md = result.markdown;
+
+  assert.deepEqual(result.excluded, [2, 3, 5]);
+  assert.deepEqual(result.extra, []);
+  assert.match(md, /^> \*\*注意：このMarkdownは、PDFの一部のページを含みません。\*\* 全6ページのうち、2〜3, 5ページ目は/);
+  const order = ['Item 1-1', '〔2〜3ページ目', 'Item 4-1', '〔5ページ目', 'Item 6-1'].map((t) => md.indexOf(t));
+  assert.ok(order.every((pos) => pos > 0), `出力に欠けがある: ${order}`);
+  assert.deepEqual([...order].sort((a, b) => a - b), order, '元のページ順になっていない');
+  assert.ok(!/<!--\s*Page/.test(md), 'ページの目印が残っている');
+  assert.ok(!/Item 2-|Item 3-|Item 5-/.test(md));
+});
+
+test('pdf: 文字と小さな画像があるページは除外しない', async () => {
+  ensureWasmFetch();
+  const error = await convertToMarkdown(fileOf('mixed.pdf', buildPdf(['text+image', 'image', 'image', 'text', 'image', 'text+image']))).catch((e) => e);
+  const result = await convertPdfExcludingPages(error.partial);
+
+  assert.deepEqual(result.excluded, [2, 3, 5]);
+  assert.match(result.markdown, /Item 1-1/);
+  assert.match(result.markdown, /Item 6-1/);
+});
+
+test('pdf: 確認したページ以外にも文字を得られないページがあれば、追加の欠落として返す', async () => {
+  ensureWasmFetch();
+  const bytes = buildPdf(['text', 'image', 'image', 'text', 'image', 'text']);
+  // AnyDocの判定（2,3,5）のうち一部だけを確認済みとして渡し、残りが黙って欠けないことを確かめる
+  const result = await convertPdfExcludingPages({ bytes, pages: [2, 3], pageCount: 6 });
+
+  assert.deepEqual(result.extra, [5]);
+  assert.deepEqual(result.excluded, [2, 3, 5]);
+  assert.match(result.markdown, /〔5ページ目：文字を抽出できなかったため未変換〕/);
+  assert.match(result.markdown, /2〜3ページ目は文字として読み取れない画像のみのページのため、5ページ目は文字を抽出できなかったため/);
+});
+
+test('pdf: 部分変換でも文字のページが1つも得られなければ、変換不可として案内する', async () => {
+  ensureWasmFetch();
+  const bytes = buildPdf(['image', 'image', 'image']);
+  const error = await convertPdfExcludingPages({ bytes, pages: [1], pageCount: 3 }).catch((e) => e);
+
+  assert.ok(error instanceof ConversionError);
+  assert.equal(error.code, 'needsOcr');
+  assert.match(error.message, /文字として読み取れるページが見つかりませんでした/);
+});
+
+test('pdf: 部分抽出に失敗した場合は、partialFailedのConversionErrorになる', async () => {
+  ensureWasmFetch();
+  const error = await convertPdfExcludingPages({ bytes: encode('%PDF-1.4 broken'), pages: [2], pageCount: 3 }).catch((e) => e);
+
+  assert.ok(error instanceof ConversionError);
+  assert.equal(error.code, 'partialFailed');
 });
 
 test('ファイルの読み込みに失敗した場合はreadFailedのConversionErrorになる', async () => {

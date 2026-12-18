@@ -22,6 +22,18 @@ Copyright (c) 2026 YanTKYS）が適用されます。ただし`vendor/`配下の
 | 配置場所 | `vendor/anydoc/`（`anydoc_wasm.js` / `anydoc_wasm_bg.wasm` / `anydoc_wasm.d.ts`） |
 | ライセンス全文 | `vendor/anydoc/LICENSE`、`LICENSES/anydoc-wasm-LICENSE.txt` |
 
+## @firecrawl/pdf-inspector-wasm
+
+| 項目 | 内容 |
+| --- | --- |
+| ライブラリ名 | `@firecrawl/pdf-inspector-wasm`（[pdf-inspector](https://github.com/firecrawl/pdf-inspector) のWebAssembly版。AnyDocが内部で使うPDF抽出エンジン） |
+| バージョン | 1.27.2 |
+| ライセンス | MIT License（Copyright (c) 2026 Firecrawl）。WASM本体に埋め込まれたAdobe CMapsはBSD-3-Clause（Copyright 1990-2009 Adobe Systems Incorporated）で、通知はLICENSEファイル内の「Third-party notices」に含まれる |
+| 入手元 | npm レジストリ: https://www.npmjs.com/package/@firecrawl/pdf-inspector-wasm （ソース: https://github.com/firecrawl/pdf-inspector） |
+| 利用目的 | 画像のみのページを含むPDFを、利用者が了承した場合に、文字として読めるページだけMarkdownへ変換するため（`processPdf(bytes, { pages })`）。部分変換を選んだときだけ読み込む |
+| 配置場所 | `vendor/pdf-inspector/`（`pdf_inspector_wasm.js` / `pdf_inspector_wasm_bg.wasm` / `pdf_inspector_wasm.d.ts`、npm配布物のまま） |
+| ライセンス全文 | `vendor/pdf-inspector/LICENSE`、`LICENSES/pdf-inspector-wasm-LICENSE.txt`（Adobe CMapsの通知を含む） |
+
 ## markdown-it
 
 | 項目 | 内容 |
