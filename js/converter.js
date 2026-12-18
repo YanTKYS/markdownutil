@@ -71,7 +71,7 @@ export function isTextFile(filename) {
 // 連続するページ番号を「2〜4, 7」のようにまとめる。ページが多い場合は先頭の一部だけを示す。
 const MAX_PAGE_RANGES = 10;
 
-function formatPageRanges(pages) {
+export function formatPageRanges(pages) {
   const sorted = [...new Set(pages.filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
   const ranges = [];
   for (const n of sorted) {
@@ -158,6 +158,21 @@ export async function convertToMarkdown(file) {
     return toMarkdownBytes(bytes, format);
   } catch (error) {
     logError('convertToMarkdown: AnyDocでの変換に失敗', error);
-    throw new ConversionError(messageForError(error), { code: error && error.code, cause: error });
+    const conversionError = new ConversionError(messageForError(error), { code: error && error.code, cause: error });
+    conversionError.partial = partialCandidate(error, bytes);
+    throw conversionError;
   }
+}
+
+/**
+ * PDFの一部のページだけが画像のみ（needsOcr）の場合に、残りのページを変換できる候補を返す。
+ * 全ページが対象・ページ情報が無い場合はnull（従来どおり変換不可として案内する）。
+ * 実際に残りのページから文字を得られるかは、pdf-partial.jsで抽出してから確かめる。
+ */
+function partialCandidate(error, bytes) {
+  if (!error || error.code !== 'needsOcr') return null;
+  const pageCount = Number.isInteger(error.pageCount) ? error.pageCount : 0;
+  const pages = Array.isArray(error.pages) ? [...new Set(error.pages.filter((n) => Number.isInteger(n) && n >= 1 && n <= pageCount))] : [];
+  if (pageCount <= 0 || pages.length === 0 || pages.length >= pageCount) return null;
+  return { bytes, pages: pages.sort((a, b) => a - b), pageCount };
 }
