@@ -339,6 +339,113 @@ export function attachNote(section, note) {
   section.appendChild(template);
 }
 
+/* ================================================================
+   共通背景のスライドマスター化（#53）
+   ================================================================ */
+
+// PowerPointのレイアウト名。PptxGenJSは画像パーツの名前にも使うため、英数字と記号だけにする。
+export const COMMON_BACKGROUND_LAYOUT = 'MarkdownUtil-Common-Background';
+
+/**
+ * 各スライドの背景（計算後のスタイル）から、2枚以上で完全に同じ背景を「共通背景」として選ぶ。
+ * マスター（レイアウト）の背景は画像1枚だけで表すため、背景が画像1つ・配置がcover/contain・
+ * 位置が中央（Marpの既定）で、containの場合は繰り返さないものに限る。
+ * @param {Array<{ image: string, size: string, position: string, repeat: string, color: string }|null>} backgrounds
+ * @returns {{ key: string, background: object, indexes: number[] } | null}
+ */
+export function pickCommonBackground(backgrounds) {
+  const groups = new Map();
+  backgrounds.forEach((bg, index) => {
+    if (!bg) return;
+    const single = /^url\((["']?)[^"')]+\1\)$/.test(bg.image);
+    const centered = bg.position === '50% 50%';
+    const fits = bg.size === 'cover' || (bg.size === 'contain' && bg.repeat === 'no-repeat');
+    if (!single || !centered || !fits) return;
+    const key = JSON.stringify([bg.image, bg.size, bg.position, bg.repeat, bg.color]);
+    const group = groups.get(key) || { key, background: bg, indexes: [] };
+    group.indexes.push(index);
+    groups.set(key, group);
+  });
+  let best = null;
+  for (const group of groups.values()) {
+    if (group.indexes.length >= 2 && (!best || group.indexes.length > best.indexes.length)) best = group;
+  }
+  return best;
+}
+
+function imageUrlOf(cssImage) {
+  const match = cssImage.match(/^url\((["']?)(.*)\1\)$/);
+  return match ? match[2] : null;
+}
+
+function loadImage(win, src) {
+  return new Promise((resolve, reject) => {
+    const image = new win.Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('background image failed to load'));
+    image.src = src;
+  });
+}
+
+/**
+ * 共通背景を、スライドと同じ縦横比のPNGへ描く（背景色＋cover/containで中央に配置した画像）。
+ * dom-to-pptxがスライドごとの背景に行っている処理と同じく、スライド寸法の2倍の解像度で描く。
+ */
+async function renderMasterBackground(win, background, size) {
+  const image = await loadImage(win, imageUrlOf(background.image));
+  const scale = 2;
+  const canvas = win.document.createElement('canvas');
+  canvas.width = Math.round(size.width * scale);
+  canvas.height = Math.round(size.height * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = background.color;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const ratio = background.size === 'cover'
+    ? Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight)
+    : Math.min(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+  const w = image.naturalWidth * ratio;
+  const h = image.naturalHeight * ratio;
+  ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+  return canvas.toDataURL('image/png');
+}
+
+/**
+ * 共通背景を持つスライドを、背景付きのレイアウト（スライドマスター側）で作るよう準備する。
+ * 対象のスライドは、出力用の文書でだけ背景を外して data-mdutil-master を付ける
+ * （個別の背景・![bg]・背景色の異なるスライドは、従来どおりスライド上に背景を出力する）。
+ * @returns {Promise<{ title: string, data: string } | null>}
+ */
+export async function prepareCommonBackground(win, roots, size) {
+  const backgrounds = roots.map((root) => {
+    if (root.tagName.toLowerCase() !== 'section') return null; // ![bg] のスライド（foreignObject）は対象外
+    const style = win.getComputedStyle(root);
+    if (!style.backgroundImage || style.backgroundImage === 'none') return null;
+    return {
+      image: style.backgroundImage,
+      size: style.backgroundSize,
+      position: style.backgroundPosition,
+      repeat: style.backgroundRepeat,
+      color: style.backgroundColor,
+    };
+  });
+  const common = pickCommonBackground(backgrounds);
+  if (!common) return null;
+
+  let data;
+  try {
+    data = await renderMasterBackground(win, common.background, size);
+  } catch {
+    return null; // 描けない場合は従来どおりスライドごとに背景を出力する
+  }
+  for (const index of common.indexes) {
+    const section = roots[index];
+    section.setAttribute('data-mdutil-master', '');
+    section.style.setProperty('background-image', 'none', 'important');
+    section.style.setProperty('background-color', 'transparent', 'important');
+  }
+  return { title: COMMON_BACKGROUND_LAYOUT, data };
+}
+
 function loadExportFrame(srcdoc) {
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe');
@@ -393,12 +500,13 @@ export async function buildPptxBlob(payload, getNote) {
     if (sections.length === 0) {
       throw new PptxExportError('表示できるスライドがありません。Markdownを入力してください。');
     }
+    const size = slideSizeOf(payload.html);
+    const master = await prepareCommonBackground(win, sections, size);
     hideImagePseudoElements(win, sections);
     await resolveExportFonts(win, sections);
     for (const section of sections) prepareNestedLists(win, section);
     sections.forEach((section, index) => attachNote(section, getNote ? getNote(index) : ''));
 
-    const size = slideSizeOf(payload.html);
     let blob;
     try {
       blob = await lib.exportToPptx(sections, {
@@ -408,6 +516,8 @@ export async function buildPptxBlob(payload, getNote) {
         fonts: [],
         width: size.width / PX_PER_INCH,
         height: size.height / PX_PER_INCH,
+        // 共通背景をスライドマスター（レイアウト）側に1つだけ置く（#53。dom-to-pptxへの修正で対応）
+        ...(master ? { mdutilMaster: master } : {}),
       });
     } catch (cause) {
       throw new PptxExportError('PPTXファイルを作成できませんでした。スライドの内容を確認して、もう一度お試しください。', { cause });
