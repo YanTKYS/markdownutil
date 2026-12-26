@@ -62,15 +62,13 @@ PowerPoint・レイアウトの複雑なPDFなど、プログラムで生成し�
 
 最新リリース分のみを記載します（過去分はGit履歴を参照）。
 
-- v0.9.5（単体markdown-itの更新、KaTeX指定時の外部フォント対策）
-  - `npm test`: 264件すべて成功（KaTeXの外部フォントの除去と、利用者の`@font-face`の保持の2件を追加）
-  - v0.9.4と同じ原稿・操作で比較し、文書プレビュー・Word出力・スライドの区切り252件、Chromiumでの画面・HTML出力・PDFの
-    枚数・PPTXの内容が一致。背景、発表者ビュー、v0.9.3の安全対策も同じ結果
-  - `math: katex`の原稿で、保存したHTMLの外部要求が21件から0件になり、KaTeXの表示・ノート・PPTXは変わらないことを確認。
-    注意が表示され、指定を外すと消える。外部通信0件、コンソールエラー0件
+- v0.9.6（Marpのバンドルが内包するmarkdown-itの更新）
+  - `npm test`: 264件すべて成功。`tools/marp-bundle/`の`npm run check`で、同梱のバンドルと再ビルドの結果が一致
+  - v0.9.5と同じ架空原稿・同じ操作で比較し、描画178件、Chromiumでの画面・HTML出力・PDFの枚数・PPTXの内容が一致。背景、
+    発表者ビュー、v0.9.3の安全対策、v0.9.5のKaTeXの外部フォント対策も同じ結果。外部通信0件、コンソールエラー0件
   - 通常のHTTP（`isSecureContext`が偽になるIPアドレスでのアクセス）で確認
-  - 詳細と残る制約は[`docs/markdown-it-katex-review-v0.9.5.md`](markdown-it-katex-review-v0.9.5.md)を参照
-  - 未確認: 庁内IIS、Windows、Microsoft Word・PowerPoint実機、Edge・Firefox ESR、低速な端末
+  - 詳細と残る制約は[`docs/marp-bundle-review-v0.9.6.md`](marp-bundle-review-v0.9.6.md)を参照
+  - 未確認: 庁内IIS、Windows、Microsoft PowerPoint実機、Edge・Firefox ESR、低速な端末
 
 ## IIS実機配置後の確認
 
