@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { canWriteFrontMatter } from '../js/markdown-engine.js';
 import { THEMES, readTheme, writeTheme } from '../js/slide-preview.js';
 
 test('THEMES: 選択できるテーマは3種類', () => {
@@ -81,4 +82,46 @@ test('writeTheme: 繰り返し適用してもtheme行は増えない', () => {
 
   assert.equal((markdown.match(/^theme:/gm) || []).length, 1);
   assert.equal(readTheme(markdown), 'default');
+});
+
+test('writeTheme: 水平線で始まる本文には書き込まず、先頭にfront matterを新設する', () => {
+  for (const before of ['---\n第1章の概要です。\n---\n第2章の本文です。\n', '---\n\n担当: 総務課\n\n---\n\n本文\n']) {
+    const after = writeTheme(before, 'gaia');
+
+    assert.equal(after, `---\nmarp: true\ntheme: gaia\n---\n\n${before}`);
+    assert.equal(readTheme(after), 'gaia');
+    assert.equal(writeTheme(after, 'uncover'), after.replace('gaia', 'uncover'));
+  }
+});
+
+test('writeTheme: 設定か本文か決められないブロックは変更しない', () => {
+  for (const before of ['---\n本文です。\ntheme: について\n---\n', '---\ntheme: gaia\n...\n\n# A\n\n---\n\n# B\n', '---\ndate: 2026-12-01\n---\n\n# A\n']) {
+    assert.equal(writeTheme(before, 'uncover'), before);
+  }
+});
+
+test('writeTheme: 通常と違う形で閉じた設定には、後ろにスライド区切りが無くても書き込まない', () => {
+  const settings = 'marp: true\ntheme: gaia\n';
+  for (const [open, close] of [['---', '...'], ['---', '----'], ['---', '  ---'], ['----', '----'], ['----', '---'], ['---', '']]) {
+    for (const rest of ['\n# 会議資料\n', ...(close ? ['\n# 会議資料\n\n---\n\n# 2枚目\n'] : [])]) {
+      for (const before of [`${open}\n${settings}${close}\n${rest}`, `${open}\n${settings}${close}\n${rest}`.replace(/\n/g, '\r\n')]) {
+        assert.equal(canWriteFrontMatter(before), false, JSON.stringify(before));
+        assert.equal(writeTheme(before, 'uncover'), before);
+        assert.equal(readTheme(before), 'gaia');
+      }
+    }
+  }
+});
+
+test('writeTheme: 水平線で始まる本文は、閉じ方によらず前にfront matterを新設する', () => {
+  for (const before of ['---\n本文です。\n', '---\n本文です。\n...\n\n# A\n', '----\n本文です。\n----\n', '---\nTEL: 098\n\n本文\n', '---\n---\n\n# A\n']) {
+    assert.equal(writeTheme(before, 'gaia'), `---\nmarp: true\ntheme: gaia\n---\n\n${before}`);
+  }
+});
+
+test('writeTheme: 複数行のstyle・配列を含むfront matterを保ってtheme行だけを加える', () => {
+  const settings = '---\nmarp: true\nstyle: |\n  section {\n    color: red;\n  }\nclass:\n- lead\n';
+  const rest = '---\n\n# 見出し\n\n<!-- ノート -->\n';
+
+  assert.equal(writeTheme(settings + rest, 'gaia'), `${settings}theme: gaia\n${rest}`);
 });

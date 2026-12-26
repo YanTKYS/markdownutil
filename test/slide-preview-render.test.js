@@ -262,6 +262,27 @@ test('buildStandaloneHtml: ノート内の</script>はエスケープしてス�
   assert.match(html, /<\\\/script>/);
 });
 
+test('buildStandaloneHtml: CSS内の</style>から<style>を抜けさせない（@import除去でつながる場合を含む）', async () => {
+  const probe = '<script>window.injected=1</script>';
+  for (const end of ['</style>', '</st@import //b;yle>', "</STY@import '//b';LE >"]) {
+    await render(`---\nmarp: true\nstyle: |\n  a[title="${end}${probe}"] { color: red }\n---\n\n# A\n`);
+    const html = buildStandaloneHtml('題名', false);
+
+    // headの<style>はスライドのCSSと操作画面のCSSの2つだけになる。
+    const styles = html.slice(0, html.indexOf('</head>')).match(/<style>[\s\S]*?<\/style[\s/>]/gi);
+    assert.equal(styles.length, 2, end);
+    assert.ok(styles[0].includes(probe), `${end}: CSSの途中で<style>が閉じている`);
+  }
+});
+
+test('buildStandaloneHtml: ノートに<!-- <script>があってもスクリプトの終わりを見失わない', async () => {
+  await render('# A\n\n<!-- <!-- <script> の説明 -->\n');
+  const html = buildStandaloneHtml('題名', false);
+
+  assert.equal(getNoteForIndex(0), '<!-- <script> の説明');
+  assert.ok(html.includes('["\\u003C!-- <script> の説明"]'));
+});
+
 test('buildStandaloneHtml: autoPrintでは読み込み時に印刷ダイアログを開く', async () => {
   await render(TWO_SLIDES);
   const html = buildStandaloneHtml('会議資料', true);

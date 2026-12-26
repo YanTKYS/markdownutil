@@ -12,12 +12,12 @@
 // リモートWebフォントの@import除去）を参考にし、MarkdownUtil向けに再構成したもの。
 
 import { logError } from './errors.js';
-import { escapeHtml, jsonForInlineScript, TOGGLE_FULLSCREEN_JS, SKIP_MODIFIER_KEY_JS } from './inline-html.js';
+import { escapeHtml, jsonForInlineScript, neutralizeStyleEnd, TOGGLE_FULLSCREEN_JS, SKIP_MODIFIER_KEY_JS } from './inline-html.js';
 import { openTextInNewWindow } from './download.js';
-// front matterの書式判定は、プレビュー・Word出力（markdown-engine.js）と共用する。
+// front matterの判定は、プレビュー・Word出力（markdown-engine.js）と共用する。
 // テーマの読み書きとfront matterの除去で判定が食い違うと、画面に見えている本文と
-// テーマ選択欄の内容がずれるため、正規表現は1か所だけに置く。
-import { FRONT_MATTER_PATTERN } from './markdown-engine.js';
+// テーマ選択欄の内容がずれたり、本文へテーマを書き込んだりするため、1か所だけに置く。
+import { canWriteFrontMatter, readFrontMatter } from './markdown-engine.js';
 import { buildLicenseComment } from './slide-licenses.js';
 
 export const THEMES = ['default', 'gaia', 'uncover'];
@@ -382,28 +382,28 @@ export function getNoteForIndex(index) {
 
 /** front matterに書かれた現在のテーマ名を読み取る（未指定ならば空文字）。 */
 export function readTheme(markdown) {
-  const frontMatter = markdown.match(FRONT_MATTER_PATTERN);
+  const frontMatter = readFrontMatter(markdown);
   if (!frontMatter) return '';
-  const theme = frontMatter[1].match(/^theme[ \t]*:[ \t]*(\S+?)[ \t\r]*$/m);
+  const theme = frontMatter.body.match(/^theme[ \t]*:[ \t]*(\S+?)[ \t\r]*$/m);
   return theme ? theme[1].replace(/^["']|["']$/g, '') : '';
 }
 
 /**
  * front matterへテーマを書き込んだMarkdownを返す（Markdown本文はそれ以外変更しない）。
- * front matterが無ければ`marp: true`とともに新設する。
+ * front matterが無ければ（水平線で始まる本文を含む）`marp: true`とともに新設する。
+ * 設定か本文か決められないブロックで始まる場合は、何も変更せずそのまま返す
+ * （canWriteFrontMatter()で事前に確認できる）。
  */
 export function writeTheme(markdown, theme) {
-  const frontMatter = markdown.match(FRONT_MATTER_PATTERN);
+  if (!canWriteFrontMatter(markdown)) return markdown;
+  const frontMatter = readFrontMatter(markdown);
 
   if (!frontMatter) {
     return `---\nmarp: true\ntheme: ${theme}\n---\n\n${markdown}`;
   }
 
-  const body = frontMatter[1];
-  // front matterは必ず先頭から始まる（正規表現が^に固定されている）ため、
-  // その中身は「1行目の改行の直後」から body.length 文字ぶん。そこだけを差し替える。
-  const bodyStart = markdown.indexOf('\n') + 1;
-  return markdown.slice(0, bodyStart) + withThemeLine(body, theme) + markdown.slice(bodyStart + body.length);
+  const { body, bodyStart, bodyEnd } = frontMatter;
+  return markdown.slice(0, bodyStart) + withThemeLine(body, theme) + markdown.slice(bodyEnd);
 }
 
 /** front matterの中身に`theme:`行を反映する（既にあれば置換、無ければ追記）。 */
@@ -563,7 +563,9 @@ export function buildStandaloneHtml(title, autoPrint) {
     `<title>${escapeHtml(title)}</title>`,
     '<style>',
     buildLicenseComment(lastRendered.css),
-    lastRendered.css,
+    // Marpは</styleを無害化して出力するが、その後の@import除去（removeRemoteImports）で
+    // 前後の文字がつながり</styleが再びできることがあるため、埋め込む直前に無害化する。
+    neutralizeStyleEnd(lastRendered.css),
     '</style>',
     '<style>',
     documentStyle,

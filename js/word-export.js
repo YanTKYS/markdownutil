@@ -112,8 +112,17 @@ function cellAlignment(style) {
   return matched ? CELL_ALIGNMENTS[matched[1]] : null;
 }
 
+/**
+ * XML 1.0で使えない文字のうち、docxが取り除かない U+FFFE / U+FFFF を取り除く。
+ * 文字対応の壊れたPDF等から紛れ込むことがあり、残すとWordで開けないファイルになる。
+ * 他の制御文字（U+0000〜U+001F）はdocx側で取り除かれるため、ここでは扱わない。
+ */
+function toXmlText(text) {
+  return text.replace(/[\uFFFE\uFFFF]/g, '');
+}
+
 function makeRun(text, state) {
-  const options = { text };
+  const options = { text: toXmlText(text) };
   if (state.bold) options.bold = true;
   if (state.italic) options.italics = true;
   if (state.code) options.font = MONO_FONT;
@@ -227,7 +236,7 @@ function buildHorizontalRuleParagraph() {
 function buildCodeBlockParagraph(content) {
   const lines = content.replace(/\n$/, '').split('\n');
   const runs = lines.map((line, idx) => new TextRun({
-    text: line,
+    text: toXmlText(line),
     font: MONO_FONT,
     break: idx > 0 ? 1 : 0,
   }));

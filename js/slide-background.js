@@ -8,7 +8,12 @@
 // DOMに依存しない純粋な関数だけで構成する（UIはslide-background-ui.js）。
 
 import MarkdownIt from '../vendor/markdown-it/markdown-it.esm.min.mjs';
-import { FRONT_MATTER_PATTERN } from './markdown-engine.js';
+import {
+  FRONT_MATTER_UNCLEAR_MESSAGE,
+  canWriteFrontMatter,
+  readFrontMatter,
+  startsWithRuledBody,
+} from './markdown-engine.js';
 
 export const IMAGE_SIZES = ['cover', 'contain'];
 export const DEFAULT_IMAGE_SIZE = 'cover';
@@ -60,11 +65,10 @@ function lineStartOffsets(text) {
   return starts;
 }
 
+/** 設定としてのfront matter。水平線で始まる本文や、設定か本文か決められないブロックはnull。 */
 function frontMatterOf(markdown) {
-  const match = markdown.match(FRONT_MATTER_PATTERN);
-  if (!match) return null;
-  const bodyStart = markdown.indexOf('\n') + 1;
-  return { bodyStart, bodyEnd: bodyStart + match[1].length, end: match[0].length, body: match[1] };
+  const frontMatter = readFrontMatter(markdown);
+  return frontMatter && frontMatter.kind !== 'unclear' ? frontMatter : null;
 }
 
 /**
@@ -119,6 +123,11 @@ export function usesHeadingDivider(markdown) {
   const frontMatter = frontMatterOf(markdown);
   if (!frontMatter) return false;
   return /^headingDivider[ \t]*:[ \t]*(?!0\s*$|false\s*$|\[\s*\]\s*$|\s*$)\S/m.test(frontMatter.body);
+}
+
+/** スライドの番号を指定した設定ができるか（番号がMarpの描画と一致すると言えるか）。 */
+export function canTargetSlides(markdown) {
+  return !usesHeadingDivider(markdown) && !startsWithRuledBody(markdown);
 }
 
 /* ================================================================
@@ -188,7 +197,15 @@ export function checkBackground(markdown, scope) {
   const { slides } = analyze(markdown);
   const result = { blocked: null, confirm: null, notes: [], continuesFrom: null };
 
+  if (scope === 'all' && !canWriteFrontMatter(markdown)) {
+    result.blocked = FRONT_MATTER_UNCLEAR_MESSAGE;
+    return result;
+  }
   if (scope !== 'all') {
+    if (startsWithRuledBody(markdown)) {
+      result.blocked = '先頭が水平線（---）で始まる本文のため、スライドの番号を特定できません。「全スライド」を選んでください。';
+      return result;
+    }
     if (usesHeadingDivider(markdown)) {
       result.blocked = 'headingDividerで見出しごとにスライドが分かれているため、スライドを指定した背景は設定できません。「全スライド」を選んでください。';
       return result;
@@ -254,6 +271,7 @@ function withoutFrontMatterKeys(body, keys) {
 }
 
 function writeFrontMatterLines(markdown, keys, newLines) {
+  if (!canWriteFrontMatter(markdown)) return markdown;
   const frontMatter = frontMatterOf(markdown);
   if (!frontMatter) {
     if (newLines.length === 0) return markdown;
