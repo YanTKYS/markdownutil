@@ -64,10 +64,9 @@ Copyright (c) 2026 YanTKYS）が適用されます。ただし`vendor/`配下の
 同梱している。
 
 「直接の依存」は`@marp-team/marp-core`・`@marp-team/marpit`が直接読み込むライブラリ、
-「推移的な依存」はそれらがさらに読み込むライブラリである（2026-11-27に、`@marp-team/marp-core@4.4.0`を
-`esbuild`（`bundle` / `minify` / `platform: 'browser'`）でバンドルし直して取り込まれるパッケージを
-metafileで列挙し、実体の`vendor/marp/marp-core.bundle.mjs`と照合して作成。パッチバージョンは
-再ビルド時の解決結果により前後し得るが、パッケージの構成とライセンスは変わらない）。
+「推移的な依存」はそれらがさらに読み込むライブラリである。一覧は、ビルド時に`esbuild`のmetafileから
+列挙した`vendor/marp/BUILD.json`（実際に取り込まれたパッケージの版・取得元・integrityと、バンドルのSHA-256）と
+一致する。ライセンス全文は、2026-12-26に各パッケージの配布物と照合した。
 
 ### 直接の依存
 
@@ -93,7 +92,7 @@ metafileで列挙し、実体の`vendor/marp/marp-core.bundle.mjs`と照合し�
 | `@csstools/selector-resolve-nested` | MIT-0 | `LICENSES/marp-core-dependencies/csstools-selector-resolve-nested-LICENSE.txt` |
 | `@csstools/selector-specificity` | MIT-0 | `LICENSES/marp-core-dependencies/csstools-selector-specificity-LICENSE.txt` |
 | `postcss-nesting` | MIT-0 | `LICENSES/marp-core-dependencies/postcss-nesting-LICENSE.txt` |
-| `cssesc` | MIT | `LICENSES/marp-core-dependencies/cssesc-LICENSE.txt` |
+| `cssesc`（`postcss-selector-parser`が内蔵する改変版のコードを含む） | MIT | `LICENSES/marp-core-dependencies/cssesc-LICENSE.txt` |
 | `cssfilter`（`xss`が使用） | MIT | `LICENSES/marp-core-dependencies/cssfilter-LICENSE.txt` |
 | `markdown-it`（marpitが使用。14.x。上記の`vendor/markdown-it/`とは別のバンドル内コピー） | MIT | `LICENSES/marp-core-dependencies/markdown-it-LICENSE.txt` |
 | `markdown-it-front-matter` | MIT | `LICENSES/marp-core-dependencies/markdown-it-front-matter-LICENSE.txt` |

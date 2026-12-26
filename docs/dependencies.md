@@ -86,19 +86,44 @@ v0.9.2の時点（AnyDoc 0.2.5・pdf-inspector-wasm 1.27.2）では、同じPDF�
 ### Marp Core
 
 npmパッケージをそのまま配置するのではなく、**MarkdownUtil向けに再バンドルが必要**です。
-`@marp-team/marp-core`をエントリポイントとして`esbuild`で
-`format: 'esm', bundle: true, minify: true, platform: 'browser'`でビルドし、
-`vendor/marp/marp-core.bundle.mjs`として配置します（[`slide`リポジトリ](https://github.com/YanTKYS/slide)の
-`build/build.mjs`と同様の方法）。`vendor/marp/`には`package.json`を置いていないため、
-バージョンはバンドル先頭のコメント（`/* @marp-team/marp-core (vX.Y.Z, MIT) ... */`）と
-`vendor/manifest.json`で管理します。
+`@marp-team/marp-core`を`esbuild`でブラウザ向けの単一ESMにまとめ、`vendor/marp/marp-core.bundle.mjs`として配置します。
+ビルドに必要なものは[`tools/marp-bundle/`](../tools/marp-bundle/)にまとめてあります（開発専用。配布先・利用者端末での
+`npm install`やビルドは不要です）。
 
-再ビルド後は、CDN依存やリモートアセット（Webフォントの`@import`、絵文字画像化のCDN等）が
-バンドルへ混入していないことを確認してください（詳細は[`docs/slides.md`](slides.md)の
-「外部通信について」を参照）。
+| ファイル | 内容 |
+| --- | --- |
+| `tools/marp-bundle/package.json` | Marp Coreと`esbuild`の版。勧告に対応するため、内包依存の一部を`overrides`で固定する |
+| `tools/marp-bundle/package-lock.json` | すべての依存の版・取得元・integrity |
+| `tools/marp-bundle/build.mjs` | ビルド設定（`esm` / `bundle` / `minify` / `browser` / `es2019`）と記録の作成 |
+| `vendor/marp/BUILD.json` | 生成物。バンドルのSHA-256・容量と、**実際に取り込まれた**パッケージの版（lockfileにはバンドルへ入らない依存も含まれる） |
+
+再ビルドはNode.js 22・npm 10で確認しています（`tools/marp-bundle/`で実行）。
+
+```bash
+npm ci --ignore-scripts
+```
+
+```bash
+npm run build
+```
+
+`npm run check`は、書き込まずに`vendor/marp/`の内容と一致するかだけを確かめます。同じlockfileからは同じSHA-256になります。
+
+内包依存を更新するときは、`overrides`の版を変えて`npm install --package-lock-only --ignore-scripts`でlockfileを更新し、
+`npm audit`で残る勧告を確認してからビルドします。勧告の有無だけでなく、MarkdownUtilの使い方で該当する処理に到達するかを
+確認し、Marp Core・Marpitが宣言する範囲（同じメジャー）の版を選んでください。v0.9.4での照合・比較の記録は
+[`docs/marp-bundle-review-v0.9.4.md`](marp-bundle-review-v0.9.4.md)にあります。
+
+再ビルド後は、次を確認してください。
+
+- CDN依存やリモートアセット（Webフォントの`@import`、絵文字画像化のCDN等）が新たに混入していないこと（詳細は
+  [`docs/slides.md`](slides.md)の「外部通信について」を参照）
+- `BUILD.json`のパッケージとライセンス全文が、[`LICENSES/THIRD_PARTY_NOTICES.md`](../LICENSES/THIRD_PARTY_NOTICES.md)・
+  `LICENSES/marp-core-dependencies/`と一致すること
+- 更新前後で同じ原稿の描画結果を比べ、差が意図したものだけであること
 
 - 配置先: `vendor/marp/`
-- バージョン確認: `vendor/marp/marp-core.bundle.mjs`先頭のコメント、および`vendor/manifest.json`
+- バージョン確認: `vendor/marp/marp-core.bundle.mjs`先頭のコメント、`vendor/marp/BUILD.json`、`vendor/manifest.json`
 
 ### docx
 

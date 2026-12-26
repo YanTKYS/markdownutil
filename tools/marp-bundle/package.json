@@ -1,0 +1,22 @@
+{
+  "name": "markdownutil-marp-bundle",
+  "private": true,
+  "type": "module",
+  "description": "vendor/marp/marp-core.bundle.mjs を再ビルドするための開発専用の環境。配布・テスト・利用には不要（docs/dependencies.md参照）。",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check"
+  },
+  "devDependencies": {
+    "@marp-team/marp-core": "4.4.0",
+    "esbuild": "0.28.2"
+  },
+  "overrides": {
+    "@marp-team/marpit": "3.2.2",
+    "js-yaml": "4.3.3",
+    "linkify-it": "5.0.4",
+    "markdown-it": "14.3.4",
+    "postcss-selector-parser": "7.1.8",
+    "source-map-js": "1.2.4"
+  }
+}
