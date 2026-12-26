@@ -6,6 +6,7 @@
 
 import { convertToMarkdown, isTextFile, getExtension, ConversionError, preload, PICKER_EXTENSIONS_HINT, formatPageRanges } from './converter.js';
 import { convertPdfExcludingPages } from './pdf-partial.js';
+import { FRONT_MATTER_UNCLEAR_MESSAGE, canWriteFrontMatter } from './markdown-engine.js';
 import { updatePreview } from './preview.js';
 import * as slidePreview from './slide-preview.js';
 import * as presenter from './presenter.js';
@@ -552,6 +553,11 @@ function setupSlideControls() {
   bindTabArrowKeys([modeDocBtn, modeSlideBtn]);
 
   slideThemeSelect.addEventListener('change', () => {
+    if (!canWriteFrontMatter(editor.value)) {
+      setStatus(FRONT_MATTER_UNCLEAR_MESSAGE, 'error');
+      syncThemeSelect(); // 選択欄を、変わっていない実際のテーマへ戻す
+      return;
+    }
     const updated = slidePreview.writeTheme(editor.value, slideThemeSelect.value);
     if (updated !== editor.value) {
       editor.value = updated;

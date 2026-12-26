@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 
 import {
   analyze,
+  canTargetSlides,
   checkBackground,
   clearBackground,
   countSlides,
@@ -276,4 +277,33 @@ test('checkBackground: _なしのbackgroundImageは後ろのスライドにも�
   assert.equal(check.continuesFrom, 2);
   assert.deepEqual(check.notes, [], '_なしの指定はスライド単独の番号として断定しない');
   assert.equal(checkBackground('# 1\n\n---\n\n# 2\n', 'all').continuesFrom, null);
+});
+
+/* ---- 水平線で始まる本文・判別できないブロック ---- */
+
+test('setBackground: 水平線で始まる本文には書き込まず、設定→配置変更→解除でも本文を保つ', () => {
+  const body = '---\n第1章の概要です。\n---\n第2章の本文です。\n';
+  const set = setBackground(body, 'all', A, 'cover');
+  const resized = setBackgroundSize(set, 'all', 'contain');
+  const cleared = clearBackground(resized, 'all');
+
+  assert.equal(set, `---\nmarp: true\nbackgroundImage: 'url("${A}")'\nbackgroundSize: cover\n---\n\n${body}`);
+  assert.equal(readBackground(resized, 'all').size, 'contain');
+  assert.equal(cleared, `---\nmarp: true\n---\n\n${body}`);
+  assert.equal(clearBackground(body, 'all'), body);
+
+  // Marpは先頭のブロックを設定とみなして数えるため、番号の指定はfront matterを新設した後だけ使える。
+  assert.equal(canTargetSlides(body), false);
+  assert.ok(checkBackground(body, 0).blocked);
+  assert.equal(checkBackground(body, 'all').blocked, null);
+  assert.equal(canTargetSlides(set), true);
+});
+
+test('setBackground: 設定か本文か決められないブロックは変更せず、理由を示す', () => {
+  for (const markdown of ['---\n本文です。\ntheme: について\n---\n', '---\ntheme: gaia\n...\n\n# A\n\n---\n\n# B\n']) {
+    assert.ok(checkBackground(markdown, 'all').blocked);
+    assert.ok(checkBackground(markdown, 0).blocked);
+    assert.equal(setBackground(markdown, 'all', A, 'cover'), markdown);
+    assert.equal(clearBackground(markdown, 'all'), markdown);
+  }
 });

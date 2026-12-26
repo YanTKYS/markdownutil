@@ -14,9 +14,19 @@ export function escapeHtml(text) {
 /**
  * インライン`<script>`の中へJSONとして値を埋め込む。本文に "</script>" 等が
  * 書かれていても<script>タグを抜け出さないようエスケープする。
+ * `<!--`と`<script`が続けて現れると、ブラウザは本来の</script>を終わりと認識しなくなり
+ * スクリプト全体が動かなくなるため、`<!--`もエスケープする（JSONとしての値は変わらない）。
  */
 export function jsonForInlineScript(value) {
-  return JSON.stringify(value).replace(/<\/(script)/gi, '<\\/$1');
+  return JSON.stringify(value).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '\\u003C!--');
+}
+
+/**
+ * インライン`<style>`の中へCSSを埋め込む。CSSの文字列・コメント・セレクタに"</style"が
+ * 含まれていても<style>を抜け出さないようにする（CSSでは`\/`と`/`は同じ文字を表す）。
+ */
+export function neutralizeStyleEnd(css) {
+  return String(css || '').replace(/<\/style/gi, '<\\/style');
 }
 
 /**

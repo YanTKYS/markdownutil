@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { renderMarkdown, updatePreview } from '../js/preview.js';
-import { createMarkdownIt, stripFrontMatterAndComments } from '../js/markdown-engine.js';
+import { createMarkdownIt, readFrontMatter, stripFrontMatterAndComments } from '../js/markdown-engine.js';
 import { installFakeDom } from './helpers/fake-dom.js';
 
 test('renderMarkdown: 空・空白のみのMarkdownは空文字を返す', () => {
@@ -96,6 +96,59 @@ test('stripFrontMatterAndComments: プレビューとWord出力で同じ前処�
     stripFrontMatterAndComments('---\nmarp: true\n---\n\n本文<!-- メモ -->です\n'),
     '\n本文です\n',
   );
+});
+
+test('stripFrontMatterAndComments: コードの中のコメント表記は残し、外のコメントだけを除く', () => {
+  const cases = [
+    // [入力, 期待値]
+    ['```html\n<!-- 例 -->\n<b>\n```\n\n<!-- メモ -->\n本文\n', '```html\n<!-- 例 -->\n<b>\n```\n\n\n本文\n'],
+    ['~~~\n<!--\n複数行の例\n-->\n~~~\n', '~~~\n<!--\n複数行の例\n-->\n~~~\n'],
+    ['段落\n\n    <!-- 字下げ -->\n', '段落\n\n    <!-- 字下げ -->\n'],
+    ['文中 `<!-- 例 -->` と<!-- メモ -->本文\n', '文中 `<!-- 例 -->` と本文\n'],
+    ['- 項目\n\n  ```\n  <!-- 例 -->\n  ```\n', '- 項目\n\n  ```\n  <!-- 例 -->\n  ```\n'],
+    ['| a |\n|---|\n| `<!-- 例 -->`<!-- メモ --> |\n', '| a |\n|---|\n| `<!-- 例 -->` |\n'],
+    ['```\r\n<!-- 例 -->\r\n```\r\n<!-- メモ -->\r\n', '```\r\n<!-- 例 -->\r\n```\r\n\r\n'],
+  ];
+  for (const [input, expected] of cases) assert.equal(stripFrontMatterAndComments(input), expected);
+});
+
+test('stripFrontMatterAndComments: 記号だけの説明や閉じ忘れで、間の本文を消さない', () => {
+  const inline = '`<!--` で始め `-->` で終える。\n\n本文\n\n`<!--` は開始記号。\n\n本文2\n\n';
+  assert.equal(stripFrontMatterAndComments(`${inline}<!-- メモ -->\n`), `${inline}\n`);
+
+  const unclosed = '閉じ忘れ <!-- の説明\n\n本文\n\n```html\n<!-- 例 -->\n```\n';
+  assert.equal(stripFrontMatterAndComments(unclosed), unclosed);
+});
+
+test('stripFrontMatterAndComments: コードの記号を含むコメントの後ろでも、コードの範囲を取り違えない', () => {
+  const note = '<!--\nメモ `x`\n\n```\nメモ内のコード\n-->\n';
+  assert.equal(
+    stripFrontMatterAndComments(`${note}\n本文<!-- メモ2 -->\n\n\`\`\`\n<!-- 例 -->\n\`\`\`\n`),
+    '\n\n本文\n\n```\n<!-- 例 -->\n```\n',
+  );
+  // 直前のコメントが消えて、字下げした行がコードになる場合。
+  assert.equal(stripFrontMatterAndComments('<!-- メモ -->\n    <!-- 例 -->\n'), '\n    <!-- 例 -->\n');
+});
+
+test('stripFrontMatterAndComments: 複数行のstyleや配列を含むfront matterも除く', () => {
+  const frontMatter = '---\nmarp: true\nstyle: |\n  section {\n    color: red;\n  }\nclass:\n  - lead\n---\n';
+  assert.equal(stripFrontMatterAndComments(`${frontMatter}\n本文\n`), '\n本文\n');
+});
+
+test('readFrontMatter: 設定・本文・判別できないブロックを区別する', () => {
+  const kindOf = (body) => readFrontMatter(`---\n${body}\n---\n\n# A\n`)?.kind ?? null;
+
+  for (const body of [
+    'marp: true\ntheme: gaia', '# 設定\nmarp: true', 'title: 資料\ndate: 2026-12-01', 'marp: true\n備考: メモ',
+    'class:\n- lead\n- invert', 'headingDivider: [\n  1,\n  2\n]', 'header: "a\nb"', 'style: |\n  /* a */\n\n  h1 { margin: 0 }',
+  ]) assert.equal(kindOf(body), 'settings', body);
+  for (const body of ['第1章の概要です。', '担当: 総務課\n期限: 3月末', '# 見出し\n\n担当: 総務課', '10:30 開会', '- 項目', 'https://example.com/']) {
+    assert.equal(kindOf(body), null, body);
+  }
+  for (const body of ['date: 2026-12-01\ntags: [a]', '"theme": gaia', '{theme: gaia}']) assert.equal(kindOf(body), 'foreign', body);
+  // Marpは`...`でもfront matterを閉じるため、次の`---`までの間に本文が含まれている。
+  for (const body of ['本文です。\ntheme: gaia', 'theme: gaia\n...\n\n# 本文']) assert.equal(kindOf(body), 'unclear', body);
+  assert.equal(kindOf(''), 'empty');
 });
 
 test('createMarkdownIt: プレビューとWord出力で同じオプションを共有する', () => {

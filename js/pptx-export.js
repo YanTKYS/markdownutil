@@ -12,7 +12,7 @@
 // 一時iframe内で読み込む（ページ全体のグローバルを汚さず、計測するDOMとライブラリの
 // windowを同じiframeにそろえるため）。
 
-import { escapeHtml } from './inline-html.js';
+import { escapeHtml, neutralizeStyleEnd } from './inline-html.js';
 
 const BUNDLE_URL = new URL('../vendor/dom-to-pptx/dom-to-pptx.bundle.js', import.meta.url).href;
 
@@ -217,10 +217,6 @@ export function buildExportDocument(payload) {
 // （コードブロックが空の図形になる）ため、出力専用の文書では実行しない。
 function withoutScripts(html) {
   return String(html || '').replace(/<script\b[\s\S]*?<\/script>/gi, '');
-}
-
-function neutralizeStyleEnd(css) {
-  return String(css || '').replace(/<\/style/gi, '<\\/style');
 }
 
 /**

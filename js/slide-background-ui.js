@@ -5,6 +5,7 @@
 // 設定の結果はMarkdown（editor.value）だけに残り、別の保存先は持たない。
 
 import {
+  canTargetSlides,
   checkBackground,
   clearBackground,
   countSlides,
@@ -14,7 +15,6 @@ import {
   setBackground,
   setBackgroundSize,
   toImageDataUri,
-  usesHeadingDivider,
 } from './slide-background.js';
 import { logError } from './errors.js';
 
@@ -42,7 +42,7 @@ function renderScopeOptions(markdown) {
   const total = countSlides(markdown);
   const renderedCount = deps.getRenderedSlideCount();
   // 描画されたスライド数と食い違う場合（見出しでの自動分割など）、スライドの番号がずれるため個別指定を出さない。
-  const canTarget = !usesHeadingDivider(markdown) && (renderedCount === null || renderedCount === total);
+  const canTarget = canTargetSlides(markdown) && (renderedCount === null || renderedCount === total);
 
   els.scopeSelect.textContent = '';
   const add = (value, label) => {
@@ -169,7 +169,7 @@ export function open() {
   if (els.dialog.open) return;
   const markdown = deps.getMarkdown();
   const canTarget = renderScopeOptions(markdown);
-  showMessage(canTarget ? '' : '見出しでスライドが自動で分かれている、または表示が最新でないため、スライドを指定した設定は選べません。');
+  showMessage(canTarget ? '' : '見出しでスライドが自動で分かれている、先頭が水平線（---）で始まる、または表示が最新でないため、スライドを指定した設定は選べません。');
   refresh();
   els.dialog.showModal();
   els.chooseBtn.focus();

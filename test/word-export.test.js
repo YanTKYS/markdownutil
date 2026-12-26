@@ -46,6 +46,30 @@ test('buildDocxBlob: DOCXとして必要なエントリを含むBlobを返す', 
   assert.ok((await readDocumentXml(blob)).includes('<w:document'));
 });
 
+test('buildDocxBlob: コードの中のコメント表記は残し、外のコメントだけを除く', async () => {
+  const markdown = '本文 `<!-- 文中の例 -->`<!-- メモ1 -->\n\n```html\n<!--\n複数行の例\n-->\n```\n\n<!-- メモ2 -->\n\n後ろの本文\n';
+  const text = textOf(await readDocumentXml(await buildDocxBlob(markdown)));
+
+  for (const kept of ['文中の例', '複数行の例', '後ろの本文']) assert.ok(text.includes(kept), kept);
+  assert.ok(!text.includes('メモ'), 'コメントが本文へ出力されている');
+});
+
+/* ---- XMLで使えない文字 ---- */
+
+test('buildDocxBlob: XMLで使えない文字を取り除き、通常の文字は保つ', async () => {
+  const invalid = '\u0001\u000B\u000C\u001F\uFFFE\uFFFF';
+  const markdown = `# 見${invalid}出し\n\n本${invalid}文 \`c${invalid}d\` 𠮷野家 & <b>\n\n\`\`\`\nx${invalid}y\n\tタブ\n\`\`\`\n\n`
+    + `| 列${invalid}名 |\n|---|\n| 値${invalid}1 |\n\n![代${invalid}替](a.png)\n`;
+  const blob = await buildDocxBlob(markdown);
+  const entries = readZipEntries(new Uint8Array(await blob.arrayBuffer()));
+
+  for (const [name, content] of entries) {
+    assert.doesNotMatch(content, /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/, name);
+  }
+  const text = textOf(entries.get('word/document.xml'));
+  for (const kept of ['見出し', '本文', 'cd', '𠮷野家', 'xy', '\tタブ', '列名', '値1', '代替']) assert.ok(text.includes(kept), kept);
+});
+
 /* ---- front matter・コメントの除去 ---- */
 
 test('buildDocxBlob: Marpのfront matterとHTMLコメントを本文から除く', async () => {
