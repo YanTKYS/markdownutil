@@ -23,7 +23,7 @@
       "id": "markdown-it",
       "displayName": "markdown-it",
       "npmPackage": "markdown-it",
-      "version": "15.0.0",
+      "version": "15.2.1",
       "path": "vendor/markdown-it",
       "license": "MIT",
       "purpose": "Markdownプレビュー"

@@ -21,6 +21,8 @@ import {
   isRenderCurrent,
   openPrintWindow,
   render,
+  getRenderedPayload,
+  usesKatexMath,
 } from '../js/slide-preview.js';
 import { LICENSE_TEXTS } from '../js/slide-licenses.js';
 
@@ -281,6 +283,36 @@ test('buildStandaloneHtml: ノートに<!-- <script>があってもスクリプ�
 
   assert.equal(getNoteForIndex(0), '<!-- <script> の説明');
   assert.ok(html.includes('["\\u003C!-- <script> の説明"]'));
+});
+
+test('render: math: katexの数式でも、外部CDNのフォントを参照しない', async () => {
+  for (const theme of ['default', 'gaia', 'uncover']) {
+    const markdown = `---\nmarp: true\ntheme: ${theme}\nmath: katex\n---\n\n# $x^2$\n\n<!-- ノート -->\n`;
+    await render(markdown);
+    const { html, css } = getRenderedPayload();
+
+    assert.equal(usesKatexMath(), true);
+    assert.match(html, /class="katex/, '原稿の指定どおりKaTeXで描画する');
+    assert.match(css, /\.katex/, 'KaTeXのスタイルは残す');
+    assert.doesNotMatch(css, /cdn\.jsdelivr\.net|@font-face/);
+    assert.doesNotMatch(buildStandaloneHtml('題名', false), /cdn\.jsdelivr\.net/);
+    assert.equal(getNoteForIndex(0), 'ノート');
+  }
+  await render('---\nmarp: true\n---\n\n# $x^2$\n');
+  assert.equal(usesKatexMath(), false, '既定のMathJaxでは注意を出さない');
+});
+
+test('render: 利用者が書いた@font-faceは取り除かない', async () => {
+  const own = [
+    'font-family:KaTeX_Main;src:url(data:font/woff2;base64,AAAA)',
+    'font-family:Own;src:url(https://example.com/own.woff2)',
+    'font-family:Own2;src:url(fonts/own2.woff2)',
+  ];
+  await render(`---\nmarp: true\nmath: katex\n---\n\n<style>\n${own.map((rule) => `@font-face{${rule}}`).join('\n')}\n</style>\n\n# $x$\n`);
+  const { css } = getRenderedPayload();
+
+  assert.equal((css.match(/@font-face/g) || []).length, 3);
+  for (const url of ['data:font/woff2;base64,AAAA', 'https://example.com/own.woff2', 'fonts/own2.woff2']) assert.ok(css.includes(url), url);
 });
 
 test('buildStandaloneHtml: autoPrintでは読み込み時に印刷ダイアログを開く', async () => {

@@ -564,9 +564,16 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-/* エラーは原因の文を省略せず、ツールバーの先頭行いっぱいに表示する。 */
-.slide-status[data-tone="error"] {
+/* エラー・注意は文を省略せず、ツールバーの先頭行いっぱいに表示する。 */
+.slide-status[data-tone] {
   flex: 1 1 100%;
+}
+
+.slide-status[data-tone="notice"] {
+  color: var(--color-text);
+}
+
+.slide-status[data-tone="error"] {
   color: var(--color-danger);
   font-weight: var(--font-weight-semibold);
 }
