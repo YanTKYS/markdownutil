@@ -22,10 +22,39 @@ export function createMarkdownIt() {
   });
 }
 
-// 先頭の `---` 〜 `---` で囲まれたブロック。`---`の後ろに空白が入っていても
-// front matterとして扱う（打ち間違いで入りやすく、Marp側は許容するため）。
-// 位置だけを表すもので、中身が設定か本文かは readFrontMatter() で判定する。
-const FRONT_MATTER_PATTERN = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+// Marpがfront matterの始まりとみなす、文書の先頭の`---`（`----`のように長くてもよい）。
+// `---`の後ろの空白は打ち間違いで入りやすく、Marp側も許容するため認める。
+const LEADING_RULE = /^(-{3,})[ \t]*\r?\n/;
+
+/**
+ * 文書の先頭が`---`のとき、Marpがfront matterとみなす範囲を返す（中身が設定か本文かは見ない）。
+ * Marpは、開始行以上の長さの`---`（字下げは3文字まで）か`...`の、最初に現れた行で閉じる。
+ * `---`だけで始まり字下げのない`---`で閉じる通常の形式だけをisStandardとし、設定の表示・書き込みの
+ * 対象にする。閉じ行が無いときは、最初の段落だけを中身とする（isClosedが偽）。
+ */
+function findLeadingBlock(markdown) {
+  const opening = markdown.match(LEADING_RULE);
+  if (!opening) return null;
+  const bodyStart = opening[0].length;
+  const closing = new RegExp(`^( {0,3})(-{${opening[1].length},}|\\.\\.\\.)[ \\t]*$`, 'gm');
+  closing.lastIndex = bodyStart;
+  const match = closing.exec(markdown);
+  if (!match) {
+    const [paragraph] = markdown.slice(bodyStart).split(/\r?\n[ \t]*\r?\n/, 1);
+    return { body: paragraph, bodyStart, bodyEnd: bodyStart + paragraph.length, end: markdown.length, isClosed: false, isStandard: false };
+  }
+  if (match.index === bodyStart) return null; // `---`が2行続くだけで、中身が無い
+  const body = markdown.slice(bodyStart, match.index).replace(/\r?\n$/, '');
+  const lineEnd = markdown.indexOf('\n', match.index);
+  return {
+    body,
+    bodyStart,
+    bodyEnd: bodyStart + body.length,
+    end: lineEnd < 0 ? markdown.length : lineEnd + 1,
+    isClosed: true,
+    isStandard: opening[1] === '---' && match[1] === '' && match[2] === '---',
+  };
+}
 
 // Marp / Marpitが解釈する設定のキーと、資料情報としてMarp系ツールで使われるキー。
 const MARP_KEYS = 'marp|theme|style|headingDivider|paginate|header|footer|class|color|size|math|lang|transition'
@@ -37,9 +66,6 @@ const MARP_KEY_ANYWHERE = new RegExp(`(?:^|[{,])[ \\t]*["']?_?(?:${MARP_KEYS})["
 // 他のツールのfront matterにもある、英数字だけのキー（`date:`・`tags:`等）。
 const IDENTIFIER_KEY_LINE = /^[A-Za-z_][\w.-]*[ \t]*:(?:[ \t]|$)/;
 const KEY_LINE = /^[^\s:#"'[\]{}-][^:]*:(?:[ \t]|$)/;
-// Marpはfront matterを`----`・`...`や字下げした`---`でも閉じる。中身にこれらがあれば、
-// Marpが見ている範囲とFRONT_MATTER_PATTERNの範囲（次の`---`まで）が食い違っている。
-const MARP_CLOSING_LINE = /^ {0,3}(?:-{3,}|\.\.\.)[ \t]*$/;
 const CLOSERS = { '[': ']', '{': '}', '"': '"', "'": "'" };
 
 /**
@@ -54,7 +80,6 @@ function isMappingBlock(lines) {
   let isContinued = false;
 
   for (const line of lines) {
-    if (MARP_CLOSING_LINE.test(line)) return false;
     if (KEY_LINE.test(line) || KNOWN_KEY_LINE.test(line)) {
       if (closer && isContinued) return false; // 閉じないまま次のキーへ進んだ
       const value = line.slice(line.indexOf(':') + 1).trim();
@@ -97,16 +122,20 @@ function classifyBlock(body) {
  * - empty: 中身が空。書き込んでよい（失われる本文が無い）
  * - foreign: 設定の形だが、Marpの既知のキーを普通の書き方では含まない（`date:`だけ、
  *   引用符付きのキー等）。本文としては表示しないが、書き込みはしない
- * - unclear: Marpのキーらしい行と本文らしい行が混ざり、どちらとも決められない。
+ * - unclear: Marpのキーらしい行と本文らしい行が混ざってどちらとも決められない、または
+ *   設定が通常の`---`以外（`...`・`----`等）で閉じている・閉じていない。
  *   本文として表示し、書き込みはしない
  * @returns {{ kind: string, body: string, bodyStart: number, bodyEnd: number, end: number } | null}
  */
 export function readFrontMatter(markdown) {
-  const match = markdown.match(FRONT_MATTER_PATTERN);
-  const kind = match && classifyBlock(match[1]);
-  if (!kind) return null;
-  const bodyStart = markdown.indexOf('\n') + 1;
-  return { kind, body: match[1], bodyStart, bodyEnd: bodyStart + match[1].length, end: match[0].length };
+  const block = findLeadingBlock(markdown);
+  if (!block) return null;
+  const kind = classifyBlock(block.body);
+  if (block.isStandard) return kind && { kind, ...block };
+  // 通常と違う閉じ方では、設定の形をしていれば書き込まない。閉じ行が無いときの`TEL: ...`等は、
+  // 水平線の後の普通の段落と考える方が自然なので、Marpのキーがある場合だけを対象にする。
+  const isSettingsLike = block.isClosed ? kind && kind !== 'empty' : kind === 'settings' || kind === 'unclear';
+  return isSettingsLike ? { ...block, kind: 'unclear' } : null;
 }
 
 /**
@@ -118,14 +147,17 @@ export function canWriteFrontMatter(markdown) {
   return !frontMatter || frontMatter.kind === 'settings' || frontMatter.kind === 'empty';
 }
 
-/** 水平線で始まる本文か。Marpは先頭のブロックを必ず設定とみなすため、スライドの数え方が食い違う。 */
+/**
+ * 水平線で始まり、設定とは認識しなかった文書か。Marpは先頭の`---`からを必ず設定とみなすため、
+ * スライドの数え方が食い違う。
+ */
 export function startsWithRuledBody(markdown) {
   const frontMatter = readFrontMatter(markdown);
-  return FRONT_MATTER_PATTERN.test(markdown) && (!frontMatter || frontMatter.kind === 'unclear');
+  return LEADING_RULE.test(markdown) && (!frontMatter || frontMatter.kind === 'unclear');
 }
 
 export const FRONT_MATTER_UNCLEAR_MESSAGE = '先頭の --- で囲まれた部分が、スライドの設定か本文かを判別できないため、Markdownを変更しませんでした。'
-  + '設定の場合は、その中に marp: true の行を加えて書式を確認してください。本文の場合は、先頭の --- の前に空行を入れてください。';
+  + '設定の場合は、その中に marp: true の行を加え、最後を --- だけの行で閉じてください。本文の場合は、先頭の --- の前に空行を入れてください。';
 
 const COMMENT_OPEN = '<!--';
 const COMMENT_CLOSE = '-->';

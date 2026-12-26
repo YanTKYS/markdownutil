@@ -300,7 +300,7 @@ test('setBackground: 水平線で始まる本文には書き込まず、設定�
 });
 
 test('setBackground: 設定か本文か決められないブロックは変更せず、理由を示す', () => {
-  for (const markdown of ['---\n本文です。\ntheme: について\n---\n', '---\ntheme: gaia\n...\n\n# A\n\n---\n\n# B\n']) {
+  for (const markdown of ['---\n本文です。\ntheme: について\n---\n', '---\ntheme: gaia\n...\n\n# A\n\n---\n\n# B\n', '---\ntheme: gaia\n...\n\n# A\n']) {
     assert.ok(checkBackground(markdown, 'all').blocked);
     assert.ok(checkBackground(markdown, 0).blocked);
     assert.equal(setBackground(markdown, 'all', A, 'cover'), markdown);
