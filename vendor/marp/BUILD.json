@@ -1,7 +1,7 @@
 {
   "$comment": "tools/marp-bundle/build.mjsが生成する。marp-core.bundle.mjsの識別と、実際に取り込まれたパッケージの記録。bytesはminify後の寄与。",
-  "sha256": "bb00fc1df4aa9dde475f2ae5db3e1a6b6e726c61ced80ea1184ae2f049f80622",
-  "bytes": 3823497,
+  "sha256": "0bec089d73af2b162984514626e0b8ad242a857fca2d8dc2d0551c425c56cce1",
+  "bytes": 3825339,
   "esbuild": "0.28.2",
   "packages": {
     "@csstools/postcss-is-pseudo-class": {
@@ -30,7 +30,7 @@
     },
     "@marp-team/marpit": {
       "version": "3.2.2",
-      "bytes": 56398,
+      "bytes": 56400,
       "resolved": "https://registry.npmjs.org/@marp-team/marpit/-/marpit-3.2.2.tgz",
       "integrity": "sha512-7LJ6vuAA1jovkTMso2MLyhdjqtJAzjievCAF2PpIqHGH7CFG0e3a0hXQ++zMXinUggKt0pbhqa/q8UEdcYq5Pw=="
     },
@@ -83,10 +83,10 @@
       "integrity": "sha512-N8XRTIMMqqDgSy4VLKPnJ/+hpGZN+PHQiJnSenYqPaVV/NCqEogTnAdZLQiGKhxX+JCs8waWq2t1XHWKOmlY8g=="
     },
     "markdown-it": {
-      "version": "14.3.4",
-      "bytes": 52143,
-      "resolved": "https://registry.npmjs.org/markdown-it/-/markdown-it-14.3.4.tgz",
-      "integrity": "sha512-vUEFS8bf/dNIJm63whqq0fMbyOBtNkzyaph7AGs3TD5Mv7NHxWNw6FnG7lpHozWUVlG4gHKnZSI9ldUPDaDPHw=="
+      "version": "14.4.0",
+      "bytes": 53983,
+      "resolved": "https://registry.npmjs.org/markdown-it/-/markdown-it-14.4.0.tgz",
+      "integrity": "sha512-OXJxMvzdiUryreoW6HTXFQ2olQTn9lVt5QiPsBOa6OC/VTzvD6DWZDOHliyLBcWodVFLLt1b59mfkSkJaPD/nQ=="
     },
     "markdown-it-front-matter": {
       "version": "0.2.4",

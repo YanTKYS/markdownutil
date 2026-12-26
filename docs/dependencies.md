@@ -115,9 +115,12 @@ npm run build
 `npm run check`は、書き込まずに`vendor/marp/`の内容と一致するかだけを確かめます。同じlockfileからは同じSHA-256になります。
 
 内包依存を更新するときは、`overrides`の版を変えて`npm install --package-lock-only --ignore-scripts`でlockfileを更新し、
-`npm audit`で残る勧告を確認してからビルドします。勧告の有無だけでなく、MarkdownUtilの使い方で該当する処理に到達するかを
+`npm audit`で残る勧告を確認してからビルドします。`npm audit`に出ない勧告があるため、更新するパッケージと、原稿を直接解析する
+パッケージ（`markdown-it`・`linkify-it`・`js-yaml`・`postcss`・`postcss-selector-parser`・`xss`等）は、上流リポジトリの
+Security advisoriesも確認してください。勧告の有無だけでなく、MarkdownUtilの使い方で該当する処理に到達するかを
 確認し、Marp Core・Marpitが宣言する範囲（同じメジャー）の版を選んでください。v0.9.4での照合・比較の記録は
-[`docs/marp-bundle-review-v0.9.4.md`](marp-bundle-review-v0.9.4.md)にあります。
+[`docs/marp-bundle-review-v0.9.4.md`](marp-bundle-review-v0.9.4.md)、v0.9.6での追加の更新の記録は
+[`docs/marp-bundle-review-v0.9.6.md`](marp-bundle-review-v0.9.6.md)にあります。
 
 再ビルド後は、次を確認してください。
 
