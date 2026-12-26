@@ -25,6 +25,12 @@ export const THEMES = ['default', 'gaia', 'uncover'];
 // gaiaテーマ等がWebフォントを@importで外部から読み込むのを取り除く。
 // (テーマのフォールバックフォントで表示され、Markdownの互換性には影響しない)
 const REMOTE_IMPORT_PATTERN = /@import\s+(?:url\(\s*)?["']?(?:https?:)?\/\/[^;]*;/gi;
+// 原稿に`math: katex`と書かれた数式では、Marpが外部CDNのフォントを読み込む@font-faceを付ける。
+// 画面ではCSPが止めるが、保存したHTMLにはCSPが無く、開いた端末から外部通信が起きる。
+// Marpが付けるもの（KaTeX_で始まるフォント名かつこのCDN）だけを取り除き、利用者が書いた@font-faceは残す。
+const FONT_FACE_PATTERN = /@font-face\s*\{[^{}]*\}/g;
+const KATEX_FONT_FAMILY_PATTERN = /font-family:\s*["']?KaTeX_/;
+const KATEX_CDN_FONT_URL = 'https://cdn.jsdelivr.net/npm/katex@';
 const SLIDE_SVG_PATTERN = /<svg[^>]*\bdata-marpit-svg\b/g;
 
 /* ================================================================
@@ -267,6 +273,7 @@ let mainPort = null;
 let lastRendered = null; // { html, css }
 let lastNotes = []; // 1スライドごとのスピーカーノート（文字列。無ければ''）
 let slideCount = 0;
+let hasKatexMath = false;
 // 最後に正しくレンダリングできたMarkdownそのもの。render()が最後に成功したかではなく
 // 「その結果が今の入力と同じか」を照合できるようにするため、入力自体を記録する。
 let renderedSource = null;
@@ -294,6 +301,12 @@ function loadMarp() {
 
 function removeRemoteImports(css) {
   return css.replace(REMOTE_IMPORT_PATTERN, '');
+}
+
+function removeKatexRemoteFonts(css) {
+  return css.replace(FONT_FACE_PATTERN, (rule) => (
+    KATEX_FONT_FAMILY_PATTERN.test(rule) && rule.includes(KATEX_CDN_FONT_URL) ? '' : rule
+  ));
 }
 
 function countSlides(html) {
@@ -342,7 +355,9 @@ export async function render(markdown) {
     return { slideCount, error: 'Markdownを解析できませんでした。front matterの書式を確認してください。' };
   }
 
-  lastRendered = { html: rendered.html, css: removeRemoteImports(rendered.css) };
+  const css = removeKatexRemoteFonts(rendered.css);
+  hasKatexMath = css !== rendered.css;
+  lastRendered = { html: rendered.html, css: removeRemoteImports(css) };
   // Marpit公式のPresenter notes機能: ディレクティブ指定用YAMLを除いたHTMLコメントが
   // スライドごとの配列で得られる。1枚に複数コメントがある場合は空行で連結する。
   lastNotes = (rendered.comments || []).map((slideComments) => slideComments.join('\n\n'));
@@ -356,6 +371,14 @@ export async function render(markdown) {
 /** 現在レンダリングされているスライドの枚数。 */
 export function getSlideCount() {
   return slideCount;
+}
+
+/**
+ * KaTeXで描画した数式があるか。KaTeX用のフォントは同梱しておらず外部からも取得しないため、
+ * 記号の形や位置が正しく表示されないことがある（既定のMathJaxには影響しない）。
+ */
+export function usesKatexMath() {
+  return hasKatexMath;
 }
 
 /**

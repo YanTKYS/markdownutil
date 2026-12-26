@@ -78,8 +78,13 @@ v0.9.2の時点（AnyDoc 0.2.5・pdf-inspector-wasm 1.27.2）では、同じPDF�
 ### markdown-it
 
 ブラウザ向けESMビルド（`dist/browser/markdown-it.esm.min.mjs`）を、npm配布物そのまま
-`vendor/markdown-it/markdown-it.esm.min.mjs`として配置します。再バンドルは不要です。
+`vendor/markdown-it/markdown-it.esm.min.mjs`として配置します。再バンドルは不要です。同じ配布物の
+`markdown-it.esm.min.mjs.map`・`package.json`・`LICENSE`もあわせて更新し、整形・改変はしません。
+Marp Coreのバンドルが内包するmarkdown-it（14系）とは別のファイルなので、勧告はそれぞれ確認してください。
+`npm audit`に反映されていない勧告があるため、上流リポジトリの勧告（Security advisories）も確認します。
+v0.9.5での照合・比較の記録は[`docs/markdown-it-katex-review-v0.9.5.md`](markdown-it-katex-review-v0.9.5.md)にあります。
 
+- 取得元: `https://registry.npmjs.org/markdown-it/-/markdown-it-<version>.tgz`
 - 配置先: `vendor/markdown-it/`
 - バージョン確認: `vendor/markdown-it/package.json`の`version`
 

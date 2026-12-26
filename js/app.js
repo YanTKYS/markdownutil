@@ -163,19 +163,22 @@ function syncThemeSelect() {
 
 // スライドの状態（枚数・エラー）はスライドツールバー内に表示する。
 // 描画のたびに上書きされるため、エラーが解消すれば自動的に消える。
-function setSlideStatus(text, isError) {
+function setSlideStatus(text, tone) {
   slideStatus.textContent = text;
   slideStatus.title = text;
-  if (isError) {
-    slideStatus.dataset.tone = 'error';
+  if (tone) {
+    slideStatus.dataset.tone = tone;
   } else {
     delete slideStatus.dataset.tone;
   }
 }
 
+// 記号が別の文字に見えると意味が変わり得る（黒板太字のRが普通のRになる等）ため、描画のたびに知らせる。
+const KATEX_NOTICE = '数式の記号が正しく表示されないことがあります（math: katex の指定）。指定を外すと、同梱の MathJax で表示します。';
+
 async function refreshSlidePreview() {
   // Marp Coreの初回読み込み中だけ表示される（読み込み済みなら描画前に上書きされる）。
-  setSlideStatus('スライドを準備しています...', false);
+  setSlideStatus('スライドを準備しています...');
 
   // render()は想定される失敗（Marpの読み込み失敗・解析エラー等）をerrorとして返すが、
   // それ以外の例外で拒否された場合に「スライドを準備しています...」のまま残して
@@ -186,12 +189,18 @@ async function refreshSlidePreview() {
   } catch (error) {
     logError('refreshSlidePreview: スライドプレビューの描画に失敗', error);
     slideError = 'スライドを表示できませんでした。';
-    setSlideStatus(slideError, true);
+    setSlideStatus(slideError, 'error');
     return;
   }
 
   slideError = result.error;
-  setSlideStatus(result.error || (result.slideCount > 0 ? `${result.slideCount}枚` : ''), Boolean(result.error));
+  if (result.error) {
+    setSlideStatus(result.error, 'error');
+  } else {
+    const count = result.slideCount > 0 ? `${result.slideCount}枚` : '';
+    if (slidePreview.usesKatexMath()) setSlideStatus(`${count}　${KATEX_NOTICE}`, 'notice');
+    else setSlideStatus(count);
+  }
   syncThemeSelect();
 }
 
