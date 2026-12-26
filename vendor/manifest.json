@@ -35,7 +35,8 @@
       "version": "4.4.0",
       "path": "vendor/marp",
       "license": "MIT",
-      "purpose": "スライド表示"
+      "purpose": "スライド表示",
+      "buildRecord": "vendor/marp/BUILD.json"
     },
     {
       "id": "docx",

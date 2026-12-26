@@ -5,6 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 
 const ROOT = new URL('../', import.meta.url);
@@ -52,6 +53,26 @@ test('vendor/manifest.json: marpはバンドル先頭のバージョン表記と
 
   assert.ok(m, 'marp-core.bundle.mjs先頭にバージョン表記のコメントが無い');
   assert.equal(m[1], lib.version, 'marp-core.bundle.mjsのバージョンコメントがmanifestと不一致');
+});
+
+const marpBuild = JSON.parse(readFileSync(new URL(libraryOf('marp').buildRecord, ROOT), 'utf8'));
+
+test('vendor/marp/BUILD.json: バンドルの実体・lockfileと一致する', () => {
+  const bundle = readFileSync(new URL('vendor/marp/marp-core.bundle.mjs', ROOT));
+  const lock = JSON.parse(readFileSync(new URL('tools/marp-bundle/package-lock.json', ROOT), 'utf8')).packages;
+
+  assert.equal(createHash('sha256').update(bundle).digest('hex'), marpBuild.sha256, 'バンドルがビルド記録と不一致（再ビルドせずに書き換えた可能性）');
+  assert.equal(bundle.length, marpBuild.bytes);
+  assert.equal(marpBuild.packages['@marp-team/marp-core'].version, libraryOf('marp').version);
+  for (const [name, { version, integrity }] of Object.entries(marpBuild.packages)) {
+    assert.equal(lock[`node_modules/${name}`].version, version, `${name}: lockfileと不一致`);
+    assert.equal(lock[`node_modules/${name}`].integrity, integrity, `${name}: lockfileと不一致`);
+  }
+});
+
+test('LICENSES/THIRD_PARTY_NOTICES.md: Marpのバンドルに取り込まれた全パッケージの通知がある', () => {
+  const section = NOTICES.split('\n## @marp-team/marp-core\n')[1].split('\n## ')[0];
+  for (const name of Object.keys(marpBuild.packages)) assert.ok(section.includes(`\`${name}\``), `${name}の通知が無い`);
 });
 
 test('LICENSES/THIRD_PARTY_NOTICES.md: 各ライブラリのバージョン表記がmanifestと一致する', () => {
