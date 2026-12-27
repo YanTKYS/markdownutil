@@ -54,7 +54,7 @@ AnyDoc WASM経由でMarkdownへ変換します。`.md` / `.markdown` / `.txt` �
 | --- | --- | --- |
 | AnyDoc WASM | 0.2.5 | 文書 → Markdown変換 |
 | PDF Inspector WASM | 1.27.2 | PDFの部分変換（画像のみのページを除く。使うときだけ読み込み） |
-| markdown-it | 15.2.1 | Markdownプレビュー |
+| markdown-it | 15.2.2 | Markdownプレビュー |
 | Marp Core | 4.4.0 | スライド表示 |
 | docx | 9.16.2 | Word出力 |
 | dom-to-pptx | 2.1.2 | PPTX出力（試験機能） |

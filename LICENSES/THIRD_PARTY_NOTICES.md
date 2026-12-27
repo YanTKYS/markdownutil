@@ -39,14 +39,14 @@ Copyright (c) 2026 YanTKYS）が適用されます。ただし`vendor/`配下の
 | 項目 | 内容 |
 | --- | --- |
 | ライブラリ名 | `markdown-it` |
-| バージョン | 15.2.1 |
+| バージョン | 15.2.2 |
 | ライセンス | MIT License（Copyright (c) 2014 Vitaly Puzrin, Alex Kocharin） |
 | 入手元 | npm レジストリ: https://www.npmjs.com/package/markdown-it （ソース: https://github.com/markdown-it/markdown-it） |
 | 利用目的 | Markdownをプレビュー表示用のHTMLへ変換するため（`html: false` の安全な既定設定で使用） |
 | 配置場所 | `vendor/markdown-it/`（ブラウザ向けビルド済みESM: `markdown-it.esm.min.mjs`） |
 | ライセンス全文 | `vendor/markdown-it/LICENSE`、`LICENSES/markdown-it-LICENSE.txt` |
 
-このファイルには、以下のライブラリが取り込まれている（2026-12-26に、配布物のソースマップと各パッケージの内容を照合）。
+このファイルには、以下のライブラリが取り込まれている（2026-12-26に配布物のソースマップと各パッケージの内容を照合。15.2.2でも取り込まれるソースの一覧と依存の版は同じ）。
 ライセンス全文は、Marp Coreのバンドルが内包する同名のライブラリと同じ内容のため、同じファイルを参照する。
 
 | ライブラリ名 | 版 | ライセンス | ライセンス全文 |

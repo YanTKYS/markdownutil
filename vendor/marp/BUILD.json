@@ -1,7 +1,7 @@
 {
   "$comment": "tools/marp-bundle/build.mjsが生成する。marp-core.bundle.mjsの識別と、実際に取り込まれたパッケージの記録。bytesはminify後の寄与。",
-  "sha256": "0bec089d73af2b162984514626e0b8ad242a857fca2d8dc2d0551c425c56cce1",
-  "bytes": 3825339,
+  "sha256": "20fb8c22d4b2b7d72edb249cb28c850543a539a4d32619516edbf8d1a7e01bde",
+  "bytes": 3825349,
   "esbuild": "0.28.2",
   "packages": {
     "@csstools/postcss-is-pseudo-class": {
@@ -83,10 +83,10 @@
       "integrity": "sha512-N8XRTIMMqqDgSy4VLKPnJ/+hpGZN+PHQiJnSenYqPaVV/NCqEogTnAdZLQiGKhxX+JCs8waWq2t1XHWKOmlY8g=="
     },
     "markdown-it": {
-      "version": "14.4.0",
-      "bytes": 53983,
-      "resolved": "https://registry.npmjs.org/markdown-it/-/markdown-it-14.4.0.tgz",
-      "integrity": "sha512-OXJxMvzdiUryreoW6HTXFQ2olQTn9lVt5QiPsBOa6OC/VTzvD6DWZDOHliyLBcWodVFLLt1b59mfkSkJaPD/nQ=="
+      "version": "14.4.1",
+      "bytes": 53993,
+      "resolved": "https://registry.npmjs.org/markdown-it/-/markdown-it-14.4.1.tgz",
+      "integrity": "sha512-KFqjOFGluW/tQMBPHE5zlbnroHGUZ0Rfy/tClt+V6o9/j/vxGfFs3pSaNb7RlLeinYRtSeFYBqjSN43G7fsclQ=="
     },
     "markdown-it-front-matter": {
       "version": "0.2.4",
