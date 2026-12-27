@@ -30,9 +30,29 @@ Copyright (c) 2026 YanTKYS）が適用されます。ただし`vendor/`配下の
 | バージョン | 1.27.2 |
 | ライセンス | MIT License（Copyright (c) 2026 Firecrawl）。WASM本体に埋め込まれたAdobe CMapsはBSD-3-Clause（Copyright 1990-2009 Adobe Systems Incorporated）で、通知はLICENSEファイル内の「Third-party notices」に含まれる |
 | 入手元 | npm レジストリ: https://www.npmjs.com/package/@firecrawl/pdf-inspector-wasm （ソース: https://github.com/firecrawl/pdf-inspector） |
-| 利用目的 | 画像のみのページを含むPDFを、利用者が了承した場合に、文字として読めるページだけMarkdownへ変換するため（`processPdf(bytes, { pages })`）。部分変換を選んだときだけ読み込む |
+| 利用目的 | 画像のみのページを含むPDFを、利用者が了承した場合に、文字として読めるページだけMarkdownへ変換するため（`processPdf(bytes, { pages })`）と、変換結果で抜けた行を補うため。必要なときだけ読み込む |
 | 配置場所 | `vendor/pdf-inspector/`（`pdf_inspector_wasm.js` / `pdf_inspector_wasm_bg.wasm` / `pdf_inspector_wasm.d.ts`、npm配布物のまま） |
 | ライセンス全文 | `vendor/pdf-inspector/LICENSE`、`LICENSES/pdf-inspector-wasm-LICENSE.txt`（Adobe CMapsの通知を含む） |
+
+## pdfjs-dist
+
+| 項目 | 内容 |
+| --- | --- |
+| ライブラリ名 | `pdfjs-dist`（[PDF.js](https://github.com/mozilla/pdf.js)） |
+| バージョン | 5.4.530 |
+| ライセンス | Apache License 2.0（Mozilla Foundation）。`cmaps/`はBSD-3-Clause相当（Copyright 1990-2009 Adobe Systems Incorporated） |
+| 入手元 | npm レジストリ: https://www.npmjs.com/package/pdfjs-dist （ソース: https://github.com/mozilla/pdf.js/tree/v5.4.530） |
+| 利用目的 | PDFの元の文字を読み、変換結果に抜けが無いかを照合するため（描画には使わない）。PDFを変換したときだけ読み込む |
+| 配置場所 | `vendor/pdfjs/`（`pdf.min.mjs` / `pdf.worker.min.mjs` / `cmaps/`、npm配布物のまま） |
+| ライセンス全文 | `vendor/pdfjs/LICENSE`、`LICENSES/pdfjs-dist-LICENSE.txt`、`vendor/pdfjs/cmaps/LICENSE` |
+
+配布物に取り込まれている、著作権表示が別にあるコードは次のとおり（表示はソースマップから転記したもの）。
+
+| 内容 | ライセンス | 表示・全文 |
+| --- | --- | --- |
+| XPDFの移植（CCITT・Flate）、popplerのIDCTの移植、MurmurHash3（Opera Software） | Apache-2.0 等 | `LICENSES/pdfjs-dist-dependencies/embedded-NOTICE.txt` |
+| qcmsの呼び出し部分（本体のWASMは同梱していない） | BSD-2-Clause | `LICENSES/pdfjs-dist-dependencies/qcms-LICENSE.txt` |
+| ファイル名を読み取る関数（[`content_disposition.js`](https://github.com/mozilla/pdf.js/blob/v5.4.530/src/display/content_disposition.js)）。[`open-in-browser`](https://github.com/Rob--W/open-in-browser/blob/7e2e35a38b8b4e981b11da7b2f01df0149049e92/extension/content-disposition.js)の関数が元 | Apache-2.0の表示。元のコードはMPL-2.0 | `LICENSES/pdfjs-dist-dependencies/open-in-browser-LICENSE.txt`、`LICENSES/pdfjs-dist-dependencies/MPL-2.0-LICENSE.txt` |
 
 ## markdown-it
 

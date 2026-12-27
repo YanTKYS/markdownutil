@@ -6,6 +6,7 @@
 
 import { convertToMarkdown, isTextFile, getExtension, ConversionError, preload, PICKER_EXTENSIONS_HINT, formatPageRanges } from './converter.js';
 import { convertPdfExcludingPages } from './pdf-partial.js';
+import { verifyConversion, checkPartialConversion, checkNote, checkSummary, needsAttention } from './pdf-verify.js';
 import { FRONT_MATTER_UNCLEAR_MESSAGE, canWriteFrontMatter } from './markdown-engine.js';
 import { updatePreview } from './preview.js';
 import * as slidePreview from './slide-preview.js';
@@ -296,8 +297,9 @@ async function handleFile(file) {
         }
         throw error;
       }
-      replaceEditorContent(markdown, deriveSaveFilename(file.name));
-      setStatus(`${file.name} → Markdown変換完了`, 'success');
+      // PDFは、変換エンジンが黙って省いた文字が無いかを元のPDFと照合する（PDF以外は何もしない）。
+      const result = await verifyConversion(file, markdown);
+      showConverted(file, result.markdown, result.check, `${file.name} → Markdown変換完了`);
     }
   } catch (error) {
     // ConversionError以外（file.text()の失敗や想定外の例外）は要約メッセージだけを見せるため、
@@ -310,6 +312,17 @@ async function handleFile(file) {
   } finally {
     setConverting(false);
   }
+}
+
+/**
+ * 変換結果を編集欄へ入れる。元のPDFの文字が足りないときは、Markdownの冒頭（コピー・保存・Word出力の
+ * 後も残る）とステータス欄の両方で知らせる。
+ * @param {object | null} check 元のPDFとの照合結果（PDF以外はnull）
+ */
+function showConverted(file, markdown, check, message) {
+  replaceEditorContent(checkNote(check) + markdown, deriveSaveFilename(file.name));
+  const warning = checkSummary(check);
+  setStatus(warning ? `${message}。${warning}` : message, needsAttention(check) ? 'error' : 'success');
 }
 
 /**
@@ -345,13 +358,13 @@ async function convertPdfPartiallyWithConsent(file, partial) {
       return;
     }
   }
-  replaceEditorContent(result.markdown, deriveSaveFilename(file.name));
+  const check = await checkPartialConversion(partial.bytes, result.sections);
   // ステータス欄は短い通知なので、ページが多い場合は従来どおり先頭の一部だけを示す（全ページは冒頭に記載）。
   const imageOnly = result.excluded.filter((page) => !result.extra.includes(page));
   const detail = result.extra.length > 0
     ? `${formatPageRanges(imageOnly)}ページ目は画像のみ、${formatPageRanges(result.extra)}ページ目は文字を抽出できなかったため除外`
     : `${formatPageRanges(result.excluded)}ページ目は画像のみのため除外`;
-  setStatus(`${file.name} → Markdown変換完了（一部のみ：${detail}。冒頭に記載）`, 'success');
+  showConverted(file, result.markdown, check, `${file.name} → Markdown変換完了（一部のみ：${detail}。冒頭に記載）`);
 }
 
 /* ---------- コピー / 保存 / クリア ---------- */

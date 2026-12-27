@@ -9,7 +9,8 @@ MarkdownUtilが同梱している外部ライブラリの管理方針をまと�
 | id | ライブラリ | 用途 |
 | --- | --- | --- |
 | `anydoc` | AnyDoc WASM（`@firecrawl/anydoc-wasm`） | 文書 → Markdown変換 |
-| `pdf-inspector` | PDF Inspector WASM（`@firecrawl/pdf-inspector-wasm`） | PDFの部分変換（画像のみのページを除く） |
+| `pdf-inspector` | PDF Inspector WASM（`@firecrawl/pdf-inspector-wasm`） | PDFの部分変換（画像のみのページを除く）と、抜けた行の補正 |
+| `pdfjs` | PDF.js（`pdfjs-dist`） | PDFの変換結果と元の文字の照合 |
 | `markdown-it` | markdown-it | Markdownプレビュー |
 | `marp` | Marp Core（`@marp-team/marp-core`） | スライド表示 |
 | `docx` | docx | Word出力 |
@@ -65,7 +66,8 @@ npm配布物の3ファイル（`anydoc_wasm.js` / `anydoc_wasm_bg.wasm` / `anydo
 AnyDocと同じく、npm配布物の3ファイル（`pdf_inspector_wasm.js` / `pdf_inspector_wasm_bg.wasm` /
 `pdf_inspector_wasm.d.ts`）を**同一リリースから同時に取得**し、`package.json` / `LICENSE` / `README.md`
 （`UPSTREAM_README.md`として配置）もあわせて取り込みます。再バンドル・改変はしません。
-`js/pdf-partial.js`が、画像のみのページを含むPDFの部分変換を選んだときだけ動的importで読み込みます。
+`js/pdf-partial.js`が、画像のみのページを含むPDFの部分変換を選んだときと、変換結果に抜けがあって変換し直すときだけ、
+動的importで読み込みます。
 
 - 取得元: `https://registry.npmjs.org/@firecrawl/pdf-inspector-wasm/-/pdf-inspector-wasm-<version>.tgz`
 - 配置先: `vendor/pdf-inspector/`
@@ -74,6 +76,27 @@ AnyDocと同じく、npm配布物の3ファイル（`pdf_inspector_wasm.js` / `p
 AnyDocを更新した場合は、AnyDocが内部で使うpdf-inspectorと出力・OCR要否の判定が一致するかを、
 `test/converter-wasm.test.js`の部分変換のテスト（文字・画像混在の架空PDF）で確認してください。
 v0.9.2の時点（AnyDoc 0.2.5・pdf-inspector-wasm 1.27.2）では、同じPDFに対する出力と判定が一致しています。
+
+AnyDoc・pdf-inspectorを更新したら、`test/pdf-verify.test.js`も確認してください。「前提」の確認が失敗した場合は、繰り返す行や
+数字だけの行を省く仕様が変わっています。分けて変換する処理（`js/pdf-partial.js`の`inspectPages()`）が要るかを見直します。
+
+### PDF.js
+
+npm配布物の`build/pdf.min.mjs`・`build/pdf.worker.min.mjs`と`cmaps/`一式を、**同一リリースから同時に取得**し、`package.json` /
+`LICENSE`もあわせてそのまま配置します（版が違うと動作しません）。`js/pdf-verify.js`が、PDFを変換したときだけ動的importで
+読み込みます。文字を読むだけなので、`wasm/`・`standard_fonts/`・`iccs/`・`web/`等は配置しません。
+
+- 取得元: `https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-<version>.tgz`
+  （5.4.530のtarballのSHA-256: `1705c73bde40396960cc494db060f3b3d3106d08420dcd75340910acf954af13`）
+- 配置先: `vendor/pdfjs/`（173ファイル、約2.7MB。うち`cmaps/`が約1.2MB）
+- バージョン確認: `vendor/pdfjs/package.json`の`version`
+- 圧縮時に消える第三者の著作権表示を`LICENSES/pdfjs-dist-dependencies/`に転記しています。更新時は、npm配布物の
+  ソースマップと照合してください
+
+追加した理由（v0.9.9、#71）：抜けに気づくには、変換エンジンとは別に、ページごとの元の文字を読む手段が必要です。同梱済みの
+pdf-inspectorの`extractText()`は抜けの検出量はほぼ同じでしたが、ページの区切りが無く、抜けたページ番号を示せません。また、
+変換と同じ文字の読み取りを使うため、対応表の無い日本語フォントの文字化けに気づけませんでした。版は、同じ用途で確認済みの
+benriと揃えています（2026-12-27時点で、npmに登録された勧告は無し）。
 
 ### markdown-it
 

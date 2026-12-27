@@ -134,6 +134,7 @@ const GUIDE_STEPS = [
 
 const GUIDE_FILE_TYPES = 'Word／Excel／PowerPoint／PDF／CSV／RTF／OpenDocument（.odt/.ods/.odp）／EPUB／Markdown（.md, .txt）など、代表的な形式に対応する（実際に変換できるかどうかは読み込み時にAnyDocが判定する）。';
 const GUIDE_FILE_NOTE = 'スキャンしたページ（文字情報を持たない画像のみのページ）は文字として読み取れない（OCRには対応していない）。一部のページだけが画像のみのPDFは、対象ページを示して確認し、「変換を続行」を選ぶと残りのページだけを変換して、除外したページ番号をMarkdownの冒頭に記載する。全ページが画像のみの場合は変換できない。内容が必要な場合は元文書やOCR済みのPDFを利用する。';
+const GUIDE_PDF_NOTE = 'PDFの金額・日付・受付番号などは、必ず元のPDFの各ページと照合する（特に、同じ形のページが続く帳票）。変換結果に見つからない文字があればMarkdownの冒頭に示すが、すべての抜けや、文字の誤り・位置のずれを見つけられるとは限らない。確認が済んだら、冒頭の注記は削除してよい。';
 
 // 「文書」「スライド」の案内。それぞれの説明のすぐ下に、対応するサンプルと記法早見表の
 // 入口を置く（説明を読んだその場で試せるようにする）。heading / desc はサンプルを開いたときの
@@ -300,6 +301,7 @@ function buildGuidePanel() {
     '読み込めるファイル',
     ['help-guide__text', GUIDE_FILE_TYPES],
     ['help-guide__note', GUIDE_FILE_NOTE],
+    ['help-guide__note', GUIDE_PDF_NOTE],
   );
 
   appendSection(wrap, '「文書」タブと「スライド」タブの違い・サンプルで試す', ['help-guide__text', SAMPLE_INTRO]);

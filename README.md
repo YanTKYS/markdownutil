@@ -10,6 +10,7 @@ Word・Excel・PowerPoint・PDF・CSV・RTF・OpenDocument等の文書を、サ�
 
 - AnyDoc WASMによる、ブラウザ内・完全ローカルの文書 → Markdown変換
 - 画像のみのページを含むPDFは、確認のうえ文字として読めるページだけを変換（除外したページ番号をMarkdownに明記。OCRは非対応）
+- PDFの変換結果を元のPDFの文字と照合し、抜けた行を補正。補えない文字はページ番号と内容をMarkdownの冒頭に明記
 - Markdown編集（`textarea`）とMarkdownプレビュー（`markdown-it`。生HTMLは無効化した
   安全側の設定）
 - Marp Coreによるスライドプレビュー・HTML出力・印刷（PDF化）・プレゼン表示（発表者ビュー付き）
@@ -45,6 +46,10 @@ AnyDoc WASM経由でMarkdownへ変換します。`.md` / `.markdown` / `.txt` �
 文書からMarkdownで表現できる文章構造や内容を抽出します。元文書のレイアウトや装飾を
 完全に再現することは目的としていません。
 
+**PDFの金額・日付・受付番号等は、必ず元のPDFの各ページと照合してください。** 抜けた文字は自動で補い、補えないものは
+Markdownの冒頭に示しますが、すべての抜けや誤りを見つけられるとは限りません。**v0.9.8以前に変換した3ページ以上の帳票の
+Markdownには、番号・金額等の抜けがある可能性があります**（[リリースノート](docs/release-note.md)）。
+
 形式ごとの対応拡張子・変換仕様（数式・チェックボックス・PDF・Spreadsheetの扱い等）の詳細は
 [`docs/formats.md`](docs/formats.md)を参照してください。
 
@@ -53,13 +58,14 @@ AnyDoc WASM経由でMarkdownへ変換します。`.md` / `.markdown` / `.txt` �
 | ライブラリ | バージョン | 用途 |
 | --- | --- | --- |
 | AnyDoc WASM | 0.2.5 | 文書 → Markdown変換 |
-| PDF Inspector WASM | 1.27.2 | PDFの部分変換（画像のみのページを除く。使うときだけ読み込み） |
+| PDF Inspector WASM | 1.27.2 | PDFの部分変換（画像のみのページを除く）と、抜けた行の補正（使うときだけ読み込み） |
+| PDF.js | 5.4.530 | PDFの変換結果と元の文字の照合（PDFを変換したときだけ読み込み） |
 | markdown-it | 15.2.2 | Markdownプレビュー |
 | Marp Core | 4.4.0 | スライド表示 |
 | docx | 9.16.2 | Word出力 |
 | dom-to-pptx | 2.1.2 | PPTX出力（試験機能） |
 
-いずれも本体はMIT Licenseで（バンドルに含まれる依存ライブラリのライセンスは通知ファイルを参照）、
+本体のライセンスは、PDF.jsがApache License 2.0、それ以外はMIT Licenseで（バンドルに含まれる依存ライブラリのライセンスは通知ファイルを参照）、
 CDNや実行時のダウンロードには依存せず`vendor/`配下に実体を同梱しています。同梱バージョンの正本は[`vendor/manifest.json`](vendor/manifest.json)です。
 ライセンス・入手元・利用目的の詳細は
 [`LICENSES/THIRD_PARTY_NOTICES.md`](LICENSES/THIRD_PARTY_NOTICES.md)、更新手順は
@@ -75,8 +81,8 @@ IIS等の静的Webサーバの公開フォルダへ配置するだけで利用�
 
 - **HTTP配信が必須です。** `file://`で`index.html`を直接開くと、ESモジュールがブラウザの
   CORS制約で読み込めません（開発時のローカル確認も簡易HTTPサーバ経由で行ってください）。
-- **IISでは`.wasm`・`.mjs`のMIME設定を確認してください。** `.mjs`が未登録の場合は404となり、
-  画面が動作しません。
+- **IISでは`.wasm`・`.mjs`・`.bcmap`のMIME設定を確認してください。** `.mjs`が未登録の場合は404となり、
+  画面が動作しません。`.bcmap`が未登録の場合は、一部の日本語PDFで元のPDFとの照合ができません。
 
 詳しいMIME設定手順、閉域環境での確認項目、CSPの設定内容は
 [`docs/deployment.md`](docs/deployment.md)を参照してください。
@@ -86,7 +92,7 @@ IIS等の静的Webサーバの公開フォルダへ配置するだけで利用�
 MarkdownUtil自身のコード（`index.html` / `js/` / `css/` / `test/` / `tools/`）および自作の文書（`README.md` /
 `docs/`）は、[MIT License](LICENSE)（Copyright (c) 2026 YanTKYS）のもとで公開しています。
 
-`vendor/`配下の同梱ライブラリ（AnyDoc WASM・PDF Inspector WASM・markdown-it・Marp Core・docx・dom-to-pptx）と、そのバンドルに
+`vendor/`配下の同梱ライブラリ（AnyDoc WASM・PDF Inspector WASM・PDF.js・markdown-it・Marp Core・docx・dom-to-pptx）と、そのバンドルに
 含まれる依存ライブラリは本ライセンスの対象外で、それぞれの元のライセンスに従います。
 ライセンス全文は`vendor/`各配下の`LICENSE`と[`LICENSES/`](LICENSES/)、一覧は
 [`LICENSES/THIRD_PARTY_NOTICES.md`](LICENSES/THIRD_PARTY_NOTICES.md)を参照してください。

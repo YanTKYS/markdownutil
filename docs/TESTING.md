@@ -16,10 +16,10 @@ npm run test:coverage # カバレッジ付き（Node.js 22以上）
 
 - ブラウザ専用のAPI（DOM・`window.open`・クリップボード）は`test/helpers/fake-dom.js`の
   最小限の代用で置き換えています。
-- Marp Core・docx・AnyDoc WASMは差し替えず、`vendor/`配下の実体をそのまま読み込みます。
+- Marp Core・docx・AnyDoc WASM・PDF Inspector WASM・PDF.jsは差し替えず、`vendor/`配下の実体をそのまま読み込みます。
   DOCXの中身は`test/helpers/docx-zip.js`（`node:zlib`のみ使用）で展開して検証します。
 - AnyDocの変換テストで使う`.docx` / `.ods`は、`test/helpers/zip-write.js`でその場で
-  組み立てます。リポジトリへバイナリのfixtureを置かないための方式です。
+  組み立てます（PDFは`test/helpers/pdf-write.js`）。リポジトリへバイナリのfixtureを置かないための方式です。
 - `test/vendor-manifest.test.js`は、`vendor/manifest.json`とREADME・
   `LICENSES/THIRD_PARTY_NOTICES.md`・各vendor配下のバージョン整合性を検証します
   （[`docs/dependencies.md`](dependencies.md)参照）。
@@ -40,6 +40,7 @@ python3 -m http.server 8801
 | --- | --- |
 | 変換 | Word / Excel / PowerPoint / PDF / CSV / RTF / OpenDocument / EPUBを開き、Markdownへ変換される |
 | 変換（異常系） | パスワード保護・破損ファイル・全ページが画像のみのPDFで、`js/converter.js`の日本語メッセージが表示される。一部のページだけが画像のみのPDFは確認ダイアログが出て、キャンセルで内容が変わらず、続行で残りのページだけが変換され除外ページが冒頭に明記される |
+| PDFの照合 | 3ページ以上の同じ形の帳票で、全ページの番号・金額・日付が変換結果に残る（元のPDFを開いて見比べる）。補えない数字・入力欄の値は、ページ番号と内容がMarkdownの冒頭とステータス欄（赤）に出て、コピー・保存・Word出力・スライドにも残る。抜けの無いPDFでは注記が付かず、`vendor/pdf-inspector/`を読み込まない。`vendor/pdfjs/`・`vendor/pdf-inspector/`・`.bcmap`を404にすると、成功とせず照合・補正ができなかった旨が出て、復旧後にページを再読み込みして開き直すと直る |
 | 編集・プレビュー | 入力に追従して文書プレビューが更新される。front matterとHTMLコメントが本文へ出ない（コードの中のコメント表記は残る） |
 | 保存・コピー | `.md`保存とクリップボードコピーが成功し、ステータス欄へ結果が出る |
 | Word出力 | `.docx`が保存され、Wordで見出し・リスト・表・コードブロックが崩れず開ける |
@@ -63,12 +64,15 @@ PowerPoint・レイアウトの複雑なPDFなど、プログラムで生成し�
 
 最新リリース分のみを記載します（過去分はGit履歴を参照）。
 
-- v0.9.8（faviconの設定）
-  - `npm test`: 264件すべて成功
-  - Chromium（HTTP配信）で、`/`と`/index.html`の両方で`rel="icon"`が1件だけあり、CSPのまま画像として読み込めること
-    （150×150で描画）、コンソールエラー・CSP違反が0件であること、16px・32px・128px表示でMと矢印が判別できることを確認
-  - 未確認: 公開サイト（GitHub Pages・庁内IIS）での実表示、Edge・Firefox・Safari、各ブラウザのタブ・ブックマーク・
-    ダークテーマのタブでの見え方
+- v0.9.9（PDFの変換結果と元の文字の照合）
+  - `npm test`: 279件すべて成功
+  - Chromium（HTTP配信）で、v0.9.8と並べて確認。架空の日本語・英語の3ページの帳票と、画像ページが混在する6ページの帳票で、
+    v0.9.8では番号・金額が無警告で欠け、v0.9.9では全ページ分が残ること。2ページの帳票・抜けの無いPDF・CSV・DOCXの結果が
+    v0.9.8と一致すること。取消・失敗時に編集中の内容が残ること。注記がコピー・保存・Word・スライド・HTML・PPTXに残ること。
+    部品を404にしたときの案内と復旧、外部通信0件を確認
+  - 国の公開PDF 25件（リポジトリには含めない）で、誤検出と処理時間を確認。結果はPR（#71）に記載
+  - 未確認: 庁内IIS（`.bcmap`のMIME設定を含む）、WindowsのEdge・Chrome、Firefox・Safari、Word・PowerPoint実機での表示、
+    実際の業務帳票
 
 ## IIS実機配置後の確認
 
@@ -79,6 +83,8 @@ PowerPoint・レイアウトの複雑なPDFなど、プログラムで生成し�
 - `vendor/markdown-it/markdown-it.esm.min.mjs`と`vendor/marp/marp-core.bundle.mjs`が
   200・`text/javascript`で返る（`.mjs`が未登録だと404になり、画面またはスライド表示が
   動作しません）
+- PDFを変換したとき、`vendor/pdfjs/pdf.min.mjs`・`pdf.worker.min.mjs`が200・`text/javascript`で返る
+- `vendor/pdfjs/cmaps/Adobe-Japan1-UCS2.bcmap`をブラウザで開き、404にならない
 - 外部ホストへの通信が発生していない
 
 ## 依存ライブラリを更新した場合

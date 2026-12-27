@@ -1,0 +1,72 @@
+PDF.js 5.4.530 のソースのうち、Mozilla Foundation 以外の著作権表示・出典があるファイルのコメントの原文。
+配布物（pdf.min.mjs・pdf.worker.min.mjs）では圧縮時に消えているため、npm の pdfjs-dist 5.4.530 のソースマップから転記した。
+
+==============================================================================
+src/core/jpg.js
+==============================================================================
+
+// A port of poppler's IDCT method which in turn is taken from:
+//   Christoph Loeffler, Adriaan Ligtenberg, George S. Moschytz,
+//   'Practical Fast 1-D DCT Algorithms with 11 Multiplications',
+//   IEEE Intl. Conf. on Acoustics, Speech & Signal Processing, 1989,
+//   988-991.
+
+==============================================================================
+src/core/ccitt.js
+==============================================================================
+
+/* Copyright 1996-2003 Glyph & Cog, LLC
+ *
+ * The CCITT stream implementation contained in this file is a JavaScript port
+ * of XPDF's implementation, made available under the Apache 2.0 open source
+ * license.
+ */
+
+==============================================================================
+src/core/flate_stream.js
+==============================================================================
+
+/* Copyright 1996-2003 Glyph & Cog, LLC
+ *
+ * The flate stream implementation contained in this file is a JavaScript port
+ * of XPDF's implementation, made available under the Apache 2.0 open source
+ * license.
+ */
+
+==============================================================================
+src/shared/murmurhash3.js
+==============================================================================
+
+/* Copyright 2014 Opera Software ASA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ *
+ * Based on https://code.google.com/p/smhasher/wiki/MurmurHash3.
+ * Hashes roughly 100 KB per millisecond on i7 3.4 GHz.
+ */
+
+==============================================================================
+src/display/content_disposition.js
+==============================================================================
+
+// This getFilenameFromContentDispositionHeader function is adapted from
+// https://github.com/Rob--W/open-in-browser/blob/7e2e35a38b8b4e981b11da7b2f01df0149049e92/extension/content-disposition.js
+// with the following changes:
+// - Modified to conform to PDF.js's coding style.
+// - Move return to the end of the function to prevent Babel from dropping the
+//   function declarations.
+
+      // Some servers send "filename*=" without encoding 'language' prefix,
+      // e.g. in https://github.com/Rob--W/open-in-browser/issues/26
+      // Let's accept the value like Firefox (57) (Chrome 62 rejects it).
