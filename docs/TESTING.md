@@ -52,7 +52,8 @@ python3 -m http.server 8801
 | キーボード・表示 | Tab順が「開く→保存→コピー→Word出力→クリア→ヘルプ→編集欄→タブ→プレビュー」。全操作にフォーカスリングが出る。Enter/Spaceで操作できる |
 | レイアウト | 幅320〜1500pxで、横スクロール・ボタンの重なり・画面外への押し出しがない。幅861〜1100pxで文書/スライドとも左右のペインヘッダの高さが同じ |
 | 閉域条件 | 開発者ツールのNetworkタブで、配信元オリジンとBlob URL以外への通信が0件 |
-| コンソール | エラーが出ていない（faviconの404を除く） |
+| コンソール | エラーが出ていない |
+| favicon | タブ・ブックマークにfavicon（青地に白のM＋下向き矢印）が表示される。16px・32px相当でも見分けられる。`/favicon.ico`への要求が発生しない |
 
 変換品質を実業務の文書で確かめる場合は、結合セルを多用した帳票Word・図形を多く含む
 PowerPoint・レイアウトの複雑なPDFなど、プログラムで生成したサンプルでは再現しにくい
@@ -62,13 +63,12 @@ PowerPoint・レイアウトの複雑なPDFなど、プログラムで生成し�
 
 最新リリース分のみを記載します（過去分はGit履歴を参照）。
 
-- v0.9.7（単体のmarkdown-itと、Marpのバンドルが内包するmarkdown-itの更新）
-  - `npm test`: 264件すべて成功。`tools/marp-bundle/`の`npm run check`で、同梱のバンドルと再ビルドの結果が一致
-  - v0.9.6と同じ入力で比較し、Node.jsでの解析・描画・Word出力のXML、Chromiumでの画面（画素単位）・HTML出力・PDFの枚数・
-    Word・PPTXの内容が一致（日時と乱数のIDを除く）。背景、発表者ビューも同じ結果。外部通信0件、コンソールエラー0件
-  - 通常のHTTP（`isSecureContext`が偽になるIPアドレスでのアクセス）で確認
-  - 詳細と残る制約は[`docs/markdown-it-review-v0.9.7.md`](markdown-it-review-v0.9.7.md)を参照
-  - 未確認: 庁内IIS、Windows、Microsoft Word・PowerPoint実機、Edge・Firefox ESR、低速な端末
+- v0.9.8（faviconの設定）
+  - `npm test`: 264件すべて成功
+  - Chromium（HTTP配信）で、`/`と`/index.html`の両方で`rel="icon"`が1件だけあり、CSPのまま画像として読み込めること
+    （150×150で描画）、コンソールエラー・CSP違反が0件であること、16px・32px・128px表示でMと矢印が判別できることを確認
+  - 未確認: 公開サイト（GitHub Pages・庁内IIS）での実表示、Edge・Firefox・Safari、各ブラウザのタブ・ブックマーク・
+    ダークテーマのタブでの見え方
 
 ## IIS実機配置後の確認
 
