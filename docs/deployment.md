@@ -11,7 +11,7 @@ MarkdownUtilはビルド済みの静的ファイル一式です。`markdownutil/
 開発時にローカルで確認する場合も、`python3 -m http.server`等の簡易HTTPサーバ経由で
 開いてください。
 
-## `.wasm` と `.mjs` の配信について
+## `.wasm`・`.mjs`・`.bcmap` の配信について
 
 本ツールは`.wasm`（AnyDoc本体）に加えて、`.mjs`（markdown-itとMarp Coreのビルド済みESモジュール:
 `vendor/markdown-it/markdown-it.esm.min.mjs`、`vendor/marp/marp-core.bundle.mjs`）も静的
@@ -41,11 +41,15 @@ MarkdownUtilはビルド済みの静的ファイル一式です。`markdownutil/
       保存・コピーはそのまま利用でき、スライドモードへ切り替えたときだけ
       「スライド表示機能を読み込めませんでした。」と表示されます（Marp Coreはスライドモードを
       初めて使うときに読み込むため、他の機能を巻き込みません）。
-  - 実機IISでの配置後は、`.wasm`・`.mjs`双方について、ブラウザの開発者ツールのNetworkタブで
+  - `vendor/pdfjs/`（PDF.js。PDFの変換結果と元の文字の照合に使う）の`.mjs`が配信できない場合は、PDFの変換結果に
+    「元のPDFと照合できていません」と注記が付きます。変換そのものは利用できます。
+  - `.bcmap`（`vendor/pdfjs/cmaps/`。日本語等の文字の対応表）の望ましいMIME typeは`application/octet-stream`です。
+    未登録で404になると、文字の対応表を持たない一部の日本語PDFで、同じ注記が付きます（ほかのPDFには影響しません）。
+  - 実機IISでの配置後は、`.wasm`・`.mjs`・`.bcmap`のそれぞれについて、ブラウザの開発者ツールのNetworkタブで
     200応答と想定どおりのContent-Typeで返っていることを必ず確認してください。
   - 登録方法は次のいずれかです。
     - IISマネージャーの「MIME の種類」で、拡張子`.wasm`に`application/wasm`、拡張子`.mjs`に
-      `text/javascript`を追加する
+      `text/javascript`、拡張子`.bcmap`に`application/octet-stream`を追加する
     - 既存の`web.config`がある場合は、`<staticContent>`セクションへ以下を追記する
 
       ```xml
@@ -54,6 +58,8 @@ MarkdownUtilはビルド済みの静的ファイル一式です。`markdownutil/
         <mimeMap fileExtension=".wasm" mimeType="application/wasm" />
         <remove fileExtension=".mjs" />
         <mimeMap fileExtension=".mjs" mimeType="text/javascript" />
+        <remove fileExtension=".bcmap" />
+        <mimeMap fileExtension=".bcmap" mimeType="application/octet-stream" />
       </staticContent>
       ```
 

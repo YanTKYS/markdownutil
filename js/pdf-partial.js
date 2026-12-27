@@ -12,8 +12,11 @@ import { logError } from './errors.js';
 
 let modulePromise = null;
 
-/** pdf-inspector-wasmを読み込む（約6MB。部分変換を選んだときだけ、一度だけ読み込む）。 */
-function loadInspector() {
+/**
+ * pdf-inspector-wasmを読み込む（約6MB）。部分変換を選んだときと、変換結果に元のPDFの文字が足りず
+ * 変換し直すとき（pdf-verify.js）だけ、一度だけ読み込む。
+ */
+export function loadInspector() {
   if (!modulePromise) {
     modulePromise = import('../vendor/pdf-inspector/pdf_inspector_wasm.js')
       .then(async (mod) => {
@@ -42,6 +45,30 @@ export function splitPages(markdown) {
     sections.set(Number(mark[1]), markdown.slice(start, end).trim());
   });
   return sections;
+}
+
+// 1.27.2は、総ページ数の3割（最低3ページ）以上で繰り返す行を、前後の数字の違いを無視して見出し・フッターと
+// みなし、2回目以降を黙って省く（「受付番号 2026-001」と「2026-002」は同じ行とみなされる）。公開APIでは
+// 止められないため、1回に渡すページ数をその数より少なくして、どの行も届かないようにする。
+// この条件は test/pdf-verify.test.js で確かめている。
+const REPEAT_MIN_PAGES = 3;
+const REPEAT_RATIO = 0.3;
+
+/**
+ * 指定したページを、繰り返す行が省かれない組に分けて変換する。
+ * 2ページ以下の文書では、代わりに上下の離れた小さな行が省かれることがある（呼び出し側の照合で示す）。
+ * @returns {Promise<string>} ページの目印付きのMarkdown
+ */
+export async function inspectPages(inspector, bytes, pageNumbers, pageCount) {
+  const groupSize = Math.max(REPEAT_MIN_PAGES, Math.floor(pageCount * REPEAT_RATIO)) - 1;
+  const parts = [];
+  for (let start = 0; start < pageNumbers.length; start += groupSize) {
+    const result = inspector.processPdf(bytes, { pages: pageNumbers.slice(start, start + groupSize), includePageMarkers: true });
+    parts.push(result.markdown || '');
+    // 同期処理が続いて画面が固まったままにならないよう、組の合間に処理を戻す。
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+  }
+  return parts.join('\n\n');
 }
 
 const FULL = { all: true }; // 確認・記録では全ページを示す（省略しない）
@@ -105,8 +132,9 @@ export function buildPartialMarkdown(sections, pageCount, imageOnly, unreadable 
 /**
  * OCRが必要なページを除いてPDFを変換する。
  * @param {{ bytes: Uint8Array, pages: number[], pageCount: number }} partial convertToMarkdownのエラーが持つ候補
- * @returns {Promise<{ markdown: string, excluded: number[], extra: number[] }>}
- *   excluded: 除外した全ページ。extra: 利用者に確認したページ以外で、抽出してみて文字を得られなかったページ
+ * @returns {Promise<{ markdown: string, excluded: number[], extra: number[], sections: Map<number, string> }>}
+ *   excluded: 除外した全ページ。extra: 利用者に確認したページ以外で、抽出してみて文字を得られなかったページ。
+ *   sections: 変換したページごとの本文（元のPDFとの照合に使う）
  */
 export async function convertPdfExcludingPages(partial) {
   const { bytes, pages, pageCount } = partial;
@@ -122,20 +150,20 @@ export async function convertPdfExcludingPages(partial) {
   const keep = [];
   for (let page = 1; page <= pageCount; page++) if (!confirmed.has(page)) keep.push(page);
 
-  let result;
+  let marked;
   try {
-    result = inspector.processPdf(bytes, { pages: keep, includePageMarkers: true });
+    marked = await inspectPages(inspector, bytes, keep, pageCount);
   } catch (cause) {
     logError('convertPdfExcludingPages: 一部のページの抽出に失敗', cause);
     throw new ConversionError('画像のみのページを除いた変換ができませんでした。元の文書かOCR済みのPDFを開いてください。', { code: 'partialFailed', cause });
   }
 
   // 抽出結果から、文字を得られなかったページを確かめる（確認していない欠落を黙って許容しない）。
-  const sections = splitPages(result.markdown || '');
+  const sections = splitPages(marked);
   const extra = keep.filter((page) => !sections.get(page));
   const excluded = [...confirmed, ...extra].sort((a, b) => a - b);
   if (excluded.length >= pageCount) {
     throw new ConversionError('このPDFからは文字として読み取れるページが見つかりませんでした（OCRには対応していません）。元の文書かOCR済みのPDFを開いてください。', { code: 'needsOcr' });
   }
-  return { markdown: buildPartialMarkdown(sections, pageCount, [...confirmed], extra), excluded, extra };
+  return { markdown: buildPartialMarkdown(sections, pageCount, [...confirmed], extra), excluded, extra, sections };
 }

@@ -17,7 +17,16 @@
       "version": "1.27.2",
       "path": "vendor/pdf-inspector",
       "license": "MIT",
-      "purpose": "PDFの部分変換（画像のみのページを除く）"
+      "purpose": "PDFの部分変換（画像のみのページを除く）と、抜けた行の補正"
+    },
+    {
+      "id": "pdfjs",
+      "displayName": "PDF.js",
+      "npmPackage": "pdfjs-dist",
+      "version": "5.4.530",
+      "path": "vendor/pdfjs",
+      "license": "Apache-2.0",
+      "purpose": "PDFの変換結果と元の文字の照合"
     },
     {
       "id": "markdown-it",

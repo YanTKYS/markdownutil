@@ -13,7 +13,7 @@ const manifest = JSON.parse(readFileSync(new URL('vendor/manifest.json', ROOT), 
 const README = readFileSync(new URL('README.md', ROOT), 'utf8');
 const NOTICES = readFileSync(new URL('LICENSES/THIRD_PARTY_NOTICES.md', ROOT), 'utf8');
 
-const EXPECTED_IDS = ['anydoc', 'pdf-inspector', 'markdown-it', 'marp', 'docx', 'dom-to-pptx'];
+const EXPECTED_IDS = ['anydoc', 'pdf-inspector', 'pdfjs', 'markdown-it', 'marp', 'docx', 'dom-to-pptx'];
 
 function libraryOf(id) {
   const lib = manifest.libraries.find((l) => l.id === id);
@@ -21,7 +21,7 @@ function libraryOf(id) {
   return lib;
 }
 
-test('vendor/manifest.json: 管理対象の6ライブラリが揃っている', () => {
+test('vendor/manifest.json: 管理対象の7ライブラリが揃っている', () => {
   assert.ok(Array.isArray(manifest.libraries));
   const ids = manifest.libraries.map((l) => l.id);
   for (const id of EXPECTED_IDS) {
@@ -34,7 +34,7 @@ test('vendor/manifest.json: 管理対象の6ライブラリが揃っている', 
   }
 });
 
-for (const id of ['anydoc', 'pdf-inspector', 'markdown-it', 'docx', 'dom-to-pptx']) {
+for (const id of ['anydoc', 'pdf-inspector', 'pdfjs', 'markdown-it', 'docx', 'dom-to-pptx']) {
   test(`vendor/manifest.json: ${id}はvendor配下のpackage.jsonとバージョンが一致する`, () => {
     const lib = libraryOf(id);
     const pkg = JSON.parse(readFileSync(new URL(`${lib.path}/package.json`, ROOT), 'utf8'));
