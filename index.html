@@ -15,6 +15,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>MarkdownUtil</title>
 <meta name="description" content="文書をブラウザ内でMarkdownへ変換し、編集・プレビュー・保存できる閉域環境向けツール">
+<!-- favicon: 既存のアクセント色（#0f6cbd）と、Markdownを表すM＋下向き矢印のSVGをdata URIで埋め込む。
+     別ファイルを持たないため、IISの仮想ディレクトリ配下でも相対パスの影響を受けず、CSP（img-srcのdata:）の範囲で足りる。 -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f6cbd'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 22V10l5 6 5-6v12'/%3E%3Cpath d='M24 9.5v12M19.5 17l4.5 4.5 4.5-4.5'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
