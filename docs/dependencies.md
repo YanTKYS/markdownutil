@@ -120,7 +120,8 @@ npm run build
 Security advisoriesも確認してください。勧告の有無だけでなく、MarkdownUtilの使い方で該当する処理に到達するかを
 確認し、Marp Core・Marpitが宣言する範囲（同じメジャー）の版を選んでください。v0.9.4での照合・比較の記録は
 [`docs/marp-bundle-review-v0.9.4.md`](marp-bundle-review-v0.9.4.md)、v0.9.6での追加の更新の記録は
-[`docs/marp-bundle-review-v0.9.6.md`](marp-bundle-review-v0.9.6.md)にあります。
+[`docs/marp-bundle-review-v0.9.6.md`](marp-bundle-review-v0.9.6.md)、v0.9.7の更新の記録は
+[`docs/markdown-it-review-v0.9.7.md`](markdown-it-review-v0.9.7.md)にあります。
 
 再ビルド後は、次を確認してください。
 

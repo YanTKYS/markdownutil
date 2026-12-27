@@ -15,7 +15,7 @@
     "@marp-team/marpit": "3.2.2",
     "js-yaml": "4.3.3",
     "linkify-it": "5.0.4",
-    "markdown-it": "14.4.0",
+    "markdown-it": "14.4.1",
     "postcss-selector-parser": "7.1.8",
     "source-map-js": "1.2.4"
   }

@@ -62,13 +62,13 @@ PowerPoint・レイアウトの複雑なPDFなど、プログラムで生成し�
 
 最新リリース分のみを記載します（過去分はGit履歴を参照）。
 
-- v0.9.6（Marpのバンドルが内包するmarkdown-itの更新）
+- v0.9.7（単体のmarkdown-itと、Marpのバンドルが内包するmarkdown-itの更新）
   - `npm test`: 264件すべて成功。`tools/marp-bundle/`の`npm run check`で、同梱のバンドルと再ビルドの結果が一致
-  - v0.9.5と同じ架空原稿・同じ操作で比較し、描画178件、Chromiumでの画面・HTML出力・PDFの枚数・PPTXの内容が一致。背景、
-    発表者ビュー、v0.9.3の安全対策、v0.9.5のKaTeXの外部フォント対策も同じ結果。外部通信0件、コンソールエラー0件
+  - v0.9.6と同じ入力で比較し、Node.jsでの解析・描画・Word出力のXML、Chromiumでの画面（画素単位）・HTML出力・PDFの枚数・
+    Word・PPTXの内容が一致（日時と乱数のIDを除く）。背景、発表者ビューも同じ結果。外部通信0件、コンソールエラー0件
   - 通常のHTTP（`isSecureContext`が偽になるIPアドレスでのアクセス）で確認
-  - 詳細と残る制約は[`docs/marp-bundle-review-v0.9.6.md`](marp-bundle-review-v0.9.6.md)を参照
-  - 未確認: 庁内IIS、Windows、Microsoft PowerPoint実機、Edge・Firefox ESR、低速な端末
+  - 詳細と残る制約は[`docs/markdown-it-review-v0.9.7.md`](markdown-it-review-v0.9.7.md)を参照
+  - 未確認: 庁内IIS、Windows、Microsoft Word・PowerPoint実機、Edge・Firefox ESR、低速な端末
 
 ## IIS実機配置後の確認
 
