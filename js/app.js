@@ -615,7 +615,6 @@ function setupSlideControls() {
     openBtn: slideBackgroundBtn,
     dialog: document.getElementById('bg-dialog'),
     closeBtn: document.getElementById('bg-close-btn'),
-    scopeSelect: document.getElementById('bg-scope'),
     sizeSelect: document.getElementById('bg-size'),
     chooseBtn: document.getElementById('bg-choose-btn'),
     clearBtn: document.getElementById('bg-clear-btn'),
@@ -629,8 +628,7 @@ function setupSlideControls() {
       refreshSlidePreview();
       setStatus(statusMessage, 'success');
     },
-    // 描画済みの枚数。表示が今のMarkdownに追いついていないときはnull。
-    getRenderedSlideCount: () => (slidePreview.isRenderCurrent(editor.value) ? slidePreview.getSlideCount() : null),
+    onError: (message) => setStatus(message, 'error'),
   });
 
   slidePrintBtn.addEventListener('click', () => {

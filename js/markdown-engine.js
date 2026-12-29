@@ -147,15 +147,6 @@ export function canWriteFrontMatter(markdown) {
   return !frontMatter || frontMatter.kind === 'settings' || frontMatter.kind === 'empty';
 }
 
-/**
- * 水平線で始まり、設定とは認識しなかった文書か。Marpは先頭の`---`からを必ず設定とみなすため、
- * スライドの数え方が食い違う。
- */
-export function startsWithRuledBody(markdown) {
-  const frontMatter = readFrontMatter(markdown);
-  return LEADING_RULE.test(markdown) && (!frontMatter || frontMatter.kind === 'unclear');
-}
-
 export const FRONT_MATTER_UNCLEAR_MESSAGE = '先頭の --- で囲まれた部分が、スライドの設定か本文かを判別できないため、Markdownを変更しませんでした。'
   + '設定の場合は、その中に marp: true の行を加え、最後を --- だけの行で閉じてください。本文の場合は、先頭の --- の前に空行を入れてください。';
 
