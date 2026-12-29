@@ -1,8 +1,11 @@
 # Marp Coreバンドルの内包依存の更新（v0.9.4、Issue #61）
 
+> **過去の記録（v0.9.4・2026-12-26時点）です。** 現在の版・更新手順・残る制約は[`docs/dependencies.md`](../dependencies.md)を参照してください（この後、v0.9.5〜v0.9.7で`markdown-it`を更新）。
+> 本文は当時のままで、移動に伴うリンクだけを直しています。リンク先のファイルは現在の内容なので、当時の内容は[v0.9.4のコミット](https://github.com/YanTKYS/markdownutil/tree/340a97321faf6bab98fa1f0d46629e8837bbe7fc)で確認してください。
+
 `vendor/marp/marp-core.bundle.mjs`に取り込まれている依存ライブラリの実際の版を特定し、公開されている勧告と照合して、
 必要なものだけを更新した記録です（確認日: 2026-12-26）。更新・再ビルドの手順は
-[`docs/dependencies.md`](dependencies.md)の「Marp Core」を参照してください。
+[`docs/dependencies.md`](../dependencies.md)の「Marp Core」を参照してください。
 
 勧告との照合は確認日時点の公開情報によるもので、安全性を保証するものではありません。
 
@@ -22,7 +25,7 @@
 | `postcss-selector-parser` | 7.1.5 | **7.1.8** |
 | その他24パッケージ | — | 同じ版（`source-map-js`は1.2.1→1.2.4だが、ブラウザ向けでは中身が空になり、バンドルの内容には影響しない） |
 
-全パッケージの版・取得元・integrityは[`vendor/marp/BUILD.json`](../vendor/marp/BUILD.json)にあります。
+全パッケージの版・取得元・integrityは[`vendor/marp/BUILD.json`](../../vendor/marp/BUILD.json)にあります。
 文書プレビュー用の`vendor/markdown-it/`（15.0.0）は、これとは別のファイルです。
 
 ## 更新前の版の特定

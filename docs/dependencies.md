@@ -2,7 +2,8 @@
 
 MarkdownUtilが同梱している外部ライブラリの管理方針をまとめます。ライブラリごとの
 ライセンス・入手元・利用目的は[`LICENSES/THIRD_PARTY_NOTICES.md`](../LICENSES/THIRD_PARTY_NOTICES.md)、
-各形式の変換仕様は[`docs/formats.md`](formats.md)を参照してください。
+各形式の変換仕様は[`docs/formats.md`](formats.md)を参照してください。過去の更新時の照合・比較の記録は`docs/archive/`にあります
+（一覧は[README](../README.md)の「詳細ドキュメント」）。この文書には、現在の版に当てはまることだけを書きます。
 
 ## 管理対象
 
@@ -75,7 +76,7 @@ AnyDocと同じく、npm配布物の3ファイル（`pdf_inspector_wasm.js` / `p
 
 AnyDocを更新した場合は、AnyDocが内部で使うpdf-inspectorと出力・OCR要否の判定が一致するかを、
 `test/converter-wasm.test.js`の部分変換のテスト（文字・画像混在の架空PDF）で確認してください。
-v0.9.2の時点（AnyDoc 0.2.5・pdf-inspector-wasm 1.27.2）では、同じPDFに対する出力と判定が一致しています。
+現在の組み合わせ（AnyDoc 0.2.5・pdf-inspector-wasm 1.27.2）では、同じPDFに対する出力と判定が一致しています。
 
 AnyDoc・pdf-inspectorを更新したら、`test/pdf-verify.test.js`も確認してください。「前提」の確認が失敗した場合は、繰り返す行や
 数字だけの行を省く仕様が変わっています。分けて変換する処理（`js/pdf-partial.js`の`inspectPages()`）が要るかを見直します。
@@ -105,7 +106,10 @@ benriと揃えています（2026-12-27時点で、npmに登録された勧告�
 `markdown-it.esm.min.mjs.map`・`package.json`・`LICENSE`もあわせて更新し、整形・改変はしません。
 Marp Coreのバンドルが内包するmarkdown-it（14系）とは別のファイルなので、勧告はそれぞれ確認してください。
 `npm audit`に反映されていない勧告があるため、上流リポジトリの勧告（Security advisories）も確認します。
-v0.9.5での照合・比較の記録は[`docs/markdown-it-katex-review-v0.9.5.md`](markdown-it-katex-review-v0.9.5.md)にあります。
+
+使っているのは、文書プレビューとWord出力（`html: false` / `linkify: true` / `breaks: false`）、コードの位置を調べる解析
+（`html: false`）、スライドごとの背景指定の有無の判定（`js/slide-background.js`。`html: true`。描画には使わない）です。
+勧告が該当するかは、この使い方と突き合わせて判断し、更新時はこのすべてで結果を比べます。
 
 - 取得元: `https://registry.npmjs.org/markdown-it/-/markdown-it-<version>.tgz`
 - 配置先: `vendor/markdown-it/`
@@ -141,10 +145,7 @@ npm run build
 `npm audit`で残る勧告を確認してからビルドします。`npm audit`に出ない勧告があるため、更新するパッケージと、原稿を直接解析する
 パッケージ（`markdown-it`・`linkify-it`・`js-yaml`・`postcss`・`postcss-selector-parser`・`xss`等）は、上流リポジトリの
 Security advisoriesも確認してください。勧告の有無だけでなく、MarkdownUtilの使い方で該当する処理に到達するかを
-確認し、Marp Core・Marpitが宣言する範囲（同じメジャー）の版を選んでください。v0.9.4での照合・比較の記録は
-[`docs/marp-bundle-review-v0.9.4.md`](marp-bundle-review-v0.9.4.md)、v0.9.6での追加の更新の記録は
-[`docs/marp-bundle-review-v0.9.6.md`](marp-bundle-review-v0.9.6.md)、v0.9.7の更新の記録は
-[`docs/markdown-it-review-v0.9.7.md`](markdown-it-review-v0.9.7.md)にあります。
+確認し、Marp Core・Marpitが宣言する範囲（同じメジャー）の版を選んでください。
 
 再ビルド後は、次を確認してください。
 
@@ -156,6 +157,23 @@ Security advisoriesも確認してください。勧告の有無だけでなく�
 
 - 配置先: `vendor/marp/`
 - バージョン確認: `vendor/marp/marp-core.bundle.mjs`先頭のコメント、`vendor/marp/BUILD.json`、`vendor/manifest.json`
+
+#### 残っている勧告・制約（2026-12-26〜27の確認）
+
+勧告との照合は確認日時点の公開情報によるもので、安全性を保証するものではありません。次に更新するときに見直してください。
+
+| 対象 | 内容 | 扱い |
+| --- | --- | --- |
+| `katex` 0.17.0 | GHSA-238p-pmpm-9mq7（低。修正版0.18.2）。別の不具合でプロトタイプが汚染されていることが前提で、原稿に`math: katex`と書いた場合だけ使われる | Marp Core 4.4.0の指定（`^0.17.0`）では修正版にできない。既定の`math: 'mathjax'`（`js/slide-preview.js`）を維持する |
+| `xss` 1.0.15 | GHSA-f256-xhmq-qx5v（中。修正版1.0.16）。フォームの送信先を独自に許可した場合の問題で、Marpの許可リストでは到達しない | 次に内包依存を更新する機会に含める |
+| Marpit 3.2.2 | コメントの処理に、細工された原稿で所要時間が大きく伸びる経路が残る（公開勧告は未確認。3.2.3も同じ処理） | バンドルを直接書き換えず、上流の修正を待つ |
+| `mathjax-full` 3.2.2 | npmで非推奨（後継は`@mathjax/src`） | 上流のMarp Coreの移行を待つ |
+
+- 閉域での利用やCSPは、原稿の解析そのものにかかる負荷を防ぎません。出所の分からない原稿で画面が止まった場合は、
+  タブを閉じて開き直します。
+- `overrides`を使わずに解決すると、確認日時点ではMarpitが3.2.3になり、`js-yaml`が5系へ変わります（YAML解析のメジャー変更）。
+- KaTeX用のフォントは同梱せず、Marpが付ける外部CDNのフォント指定を`js/slide-preview.js`で取り除いています。表示への影響は
+  [`docs/slides.md`](slides.md)の「数式」を参照してください。
 
 ### docx
 
@@ -185,7 +203,19 @@ npm配布物のブラウザ向けバンドル（`dist/dom-to-pptx.bundle.js`、U
 - 配置先: `vendor/dom-to-pptx/`
 - バージョン確認: `vendor/dom-to-pptx/package.json`の`version`
 
-#### MarkdownUtilの修正（v0.8.1、Issue #41）
+#### 方式の判断
+
+ブラウザが描画したMarpスライドの座標・スタイルを写し取る現在の方式を続け、試験機能として限定的に改善する方針です。
+
+- 理由は、Marpのテーマ・CSSレイアウトを作り直さずに使え、文字・表・ノートを編集できる形で出力でき、閉域のブラウザだけで
+  完結することです。PptxGenJSを直接使う方式はレイアウト・文字計測・テーマの再現を自前で持つ必要があり、Marp公式の
+  編集可能なPPTX出力（`--pptx-editable`）はLibreOfficeとCLIを前提とするため、採用していません（2026-12-01時点の評価）。
+- PowerPointで修復を求められる・開けない、多くのスライドで文字が大きく崩れる、ノートや表が使えない、のいずれかが見つかった
+  場合は、方式を見直します。軽微なずれは個別に対処します。v0.8.1では、IIS環境での実際の資料の出力で実用上の問題が無いことを
+  確認しています（[#41](https://github.com/YanTKYS/markdownutil/issues/41)）。
+- 比較の詳細は[`docs/archive/pptx-technical-evaluation-v0.8.1.md`](archive/pptx-technical-evaluation-v0.8.1.md)にあります。
+
+#### MarkdownUtilの修正（v0.8.1、Issue #41ほか）
 
 修正は[`tools/patch-dom-to-pptx.mjs`](../tools/patch-dom-to-pptx.mjs)にまとめてあり、npm配布物から
 次の手順で再現できます（元の配布物のSHA-256が想定と異なる場合・置換対象が見つからない場合は中止します）。

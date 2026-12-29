@@ -1,5 +1,8 @@
 # PPTX出力の技術評価（v0.8.1）
 
+> **過去の記録（v0.8.1・2026-12-01時点）です。** 現在の仕様と制約は[`docs/slides.md`](../slides.md)、方式の判断と同梱ライブラリへの修正は[`docs/dependencies.md`](../dependencies.md)を参照してください。5.1の改善2件はv0.8.2で対応し（入れ子リストは記号だけのもの）、5.3の実機確認は[#41](https://github.com/YanTKYS/markdownutil/issues/41)で完了しています。
+> 本文は当時のままで、移動に伴うリンクだけを直しています。リンク先のファイルは現在の内容なので、当時の内容は[評価対象のコミット](https://github.com/YanTKYS/markdownutil/tree/5f7ecc28780369922aa5b539dc63df28de1deaf0)で確認してください。
+
 MarpスライドのPowerPoint（PPTX）出力について、現行方式を続けるか、改善するか、別の方式へ移るかを判断するための技術評価です（Issue #43）。
 製品コード・同梱ライブラリ・UI・バージョンは変更していません。
 

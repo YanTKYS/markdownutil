@@ -1,5 +1,8 @@
 # markdown-itの追加のセキュリティ更新（v0.9.7、Issue #67）
 
+> **過去の記録（v0.9.7・2026-12-27時点）です。** 現在の版・更新手順・残る制約は[`docs/dependencies.md`](../dependencies.md)を参照してください。
+> 本文は当時のままで、移動に伴うリンクだけを直しています。リンク先のファイルは現在の内容なので、当時の内容は[v0.9.7のコミット](https://github.com/YanTKYS/markdownutil/tree/de28df9744ce18b88bb33569f4390dd522227113)で確認してください。
+
 [v0.9.6の記録](marp-bundle-review-v0.9.6.md)より後に公開された、markdown-itの勧告への対応の記録です
 （確認日: 2026-12-27）。勧告との照合は確認日時点の公開情報によるもので、安全性を保証するものではありません。
 
@@ -63,7 +66,7 @@
 
 ## `slide` / `benri`への移植
 
-バンドルの生成条件は次のとおり（[`tools/marp-bundle/`](../tools/marp-bundle/)）。
+バンドルの生成条件は次のとおり（[`tools/marp-bundle/`](../../tools/marp-bundle/)）。
 
 | 項目 | 内容 |
 | --- | --- |

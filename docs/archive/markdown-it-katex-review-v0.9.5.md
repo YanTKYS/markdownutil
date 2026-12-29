@@ -1,5 +1,8 @@
 # 単体markdown-itの更新とKaTeXの外部フォント対策（v0.9.5、Issue #63）
 
+> **過去の記録（v0.9.5・2026-12-26時点）です。** 現在の版・更新手順・残る制約は[`docs/dependencies.md`](../dependencies.md)、数式の扱いは[`docs/slides.md`](../slides.md)を参照してください（この後、v0.9.6・v0.9.7で`markdown-it`を更新）。
+> 本文は当時のままで、移動に伴うリンクだけを直しています。リンク先のファイルは現在の内容なので、当時の内容は[v0.9.5のコミット](https://github.com/YanTKYS/markdownutil/tree/5a492de6b3cb52dc614797b62d7ba606a817ef96)で確認してください。
+
 [v0.9.4の記録](marp-bundle-review-v0.9.4.md)で対象外とした2件への対応の記録です（確認日: 2026-12-26）。
 勧告との照合は確認日時点の公開情報によるもので、安全性を保証するものではありません。
 

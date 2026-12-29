@@ -13,81 +13,75 @@ MarkdownUtilはビルド済みの静的ファイル一式です。`markdownutil/
 
 ## `.wasm`・`.mjs`・`.bcmap` の配信について
 
-本ツールは`.wasm`（AnyDoc本体）に加えて、`.mjs`（markdown-itとMarp Coreのビルド済みESモジュール:
-`vendor/markdown-it/markdown-it.esm.min.mjs`、`vendor/marp/marp-core.bundle.mjs`）も静的
-ファイルとして配信します。いずれもIIS側で拡張子が未登録だと問題になるため、実機配置時は
-すべて確認してください。
+本ツールは`.wasm`・`.mjs`（ビルド済みESモジュール）・`.bcmap`（PDF.jsが使う文字の対応表）を、静的ファイルとしてそのまま
+配信します。IISのバージョンやサーバ設定によっては、これらの拡張子がMIMEマップに未登録のことがあります。未登録だと404になり、
+次の影響が出ます。
 
-- `vendor/anydoc/anydoc_wasm_bg.wasm`、`vendor/markdown-it/markdown-it.esm.min.mjs`、
-  `vendor/marp/marp-core.bundle.mjs` はいずれも静的ファイルとしてそのまま配信できます。
-- `js/app.js` はESモジュール（`<script type="module">`）としてブラウザから直接読み込まれ、
-  `js/converter.js`・`js/preview.js`・`js/slide-preview.js`もESモジュールのimportで
-  読み込まれます。AnyDocの初期化コード（`vendor/anydoc/anydoc_wasm.js`）は自分自身の
-  ファイルパスを基準に`anydoc_wasm_bg.wasm`を相対パスで取得します。そのため
-  `markdownutil/` フォルダごと配置場所（サブフォルダ・仮想ディレクトリ）を変更しても、
-  内部の相対配置さえ崩さなければ正常に動作します。
-- `.wasm`の望ましいMIME typeは `application/wasm`、`.mjs`は`text/javascript`です。
-  IISのバージョンやサーバ設定によっては、これらの拡張子がMIMEマップに未登録の場合があります。
-  - `.wasm`が`application/octet-stream`等の誤ったMIME typeで配信された場合、AnyDoc側に
-    自動フォールバック処理があるため動作はしますが（`WebAssembly.instantiateStreaming`が
-    使えず`WebAssembly.instantiate`にフォールバックし、初期化がわずかに遅くなります）、
-    MIME typeの登録を推奨します。
-  - `.mjs`が未登録の場合、IISは拡張子そのものを認識できず**404**を返すことがあります
-    （ブラウザのモジュール読み込みはMIME typeの厳格チェックも行うため、誤ったMIME typeで
-    配信された場合も同様に失敗します）。そのため`.mjs`のMIME設定は`.wasm`以上に確認が
-    必要です。影響範囲は次のとおりです。
-    - `vendor/markdown-it/markdown-it.esm.min.mjs` が配信できない場合、画面全体が動作しません。
-    - `vendor/marp/marp-core.bundle.mjs` が配信できない場合は、文書の変換・編集・通常プレビュー・
-      保存・コピーはそのまま利用でき、スライドモードへ切り替えたときだけ
-      「スライド表示機能を読み込めませんでした。」と表示されます（Marp Coreはスライドモードを
-      初めて使うときに読み込むため、他の機能を巻き込みません）。
-  - `vendor/pdfjs/`（PDF.js。PDFの変換結果と元の文字の照合に使う）の`.mjs`が配信できない場合は、PDFの変換結果に
-    「元のPDFと照合できていません」と注記が付きます。変換そのものは利用できます。
-  - `.bcmap`（`vendor/pdfjs/cmaps/`。日本語等の文字の対応表）の望ましいMIME typeは`application/octet-stream`です。
-    未登録で404になると、文字の対応表を持たない一部の日本語PDFで、同じ注記が付きます（ほかのPDFには影響しません）。
-  - 実機IISでの配置後は、`.wasm`・`.mjs`・`.bcmap`のそれぞれについて、ブラウザの開発者ツールのNetworkタブで
-    200応答と想定どおりのContent-Typeで返っていることを必ず確認してください。
-  - 登録方法は次のいずれかです。
-    - IISマネージャーの「MIME の種類」で、拡張子`.wasm`に`application/wasm`、拡張子`.mjs`に
-      `text/javascript`、拡張子`.bcmap`に`application/octet-stream`を追加する
-    - 既存の`web.config`がある場合は、`<staticContent>`セクションへ以下を追記する
+| ファイル | 読み込む時機 | 配信できない場合 |
+| --- | --- | --- |
+| `vendor/markdown-it/markdown-it.esm.min.mjs`<br>`vendor/docx/docx.esm.min.mjs` | 画面を開いたとき | **画面全体が動作しない**（どちらか1つでも） |
+| `vendor/anydoc/anydoc_wasm_bg.wasm` | 画面を開いたとき | 文書を変換できない（「WASMモジュールの初期化に失敗しました。」）。Markdownの編集・プレビュー等は使える |
+| `vendor/marp/marp-core.bundle.mjs` | 初めて「スライド」へ切り替えたとき | スライドを表示できない（「スライド表示機能を読み込めませんでした。」）。変換・編集・文書プレビュー・保存・コピーは使える |
+| `vendor/pdfjs/pdf.min.mjs`<br>`vendor/pdfjs/pdf.worker.min.mjs` | PDFを変換したとき | 変換はできるが、「元のPDFと照合できていません」と注記が付く |
+| `vendor/pdfjs/cmaps/*.bcmap` | 文字の対応表を持たない一部の日本語PDFを変換したとき | そのPDFだけ、上と同じ注記が付く |
+| `vendor/pdf-inspector/pdf_inspector_wasm_bg.wasm` | 画像のみのページを除いて変換するときと、抜けた行を補うとき | 部分変換ができない（「部分変換の機能を読み込めませんでした。」）。抜けた行は補われず、抜けた文字が冒頭に示される |
 
-      ```xml
-      <staticContent>
-        <remove fileExtension=".wasm" />
-        <mimeMap fileExtension=".wasm" mimeType="application/wasm" />
-        <remove fileExtension=".mjs" />
-        <mimeMap fileExtension=".mjs" mimeType="text/javascript" />
-        <remove fileExtension=".bcmap" />
-        <mimeMap fileExtension=".bcmap" mimeType="application/octet-stream" />
-      </staticContent>
-      ```
+登録するMIME typeは次のとおりです。
 
-  既存のIIS設定・`web.config`と競合する可能性があるため、本リポジトリでは`web.config`を
-  同梱していません。必要に応じて配置環境側で追加してください。
+| 拡張子 | MIME type | 誤ったMIME typeで配信された場合 |
+| --- | --- | --- |
+| `.mjs` | `text/javascript` | ブラウザがモジュールとして読み込まず、404と同じ影響が出る |
+| `.wasm` | `application/wasm` | `application/octet-stream`等でも動作するが、初期化がわずかに遅くなる |
+| `.bcmap` | `application/octet-stream` | 内容だけを使うため影響しない（404にならなければよい） |
+
+登録方法は次のいずれかです。
+
+- IISマネージャーの「MIME の種類」で、上の表の3つの拡張子を追加する
+- 既存の`web.config`がある場合は、`<staticContent>`セクションへ以下を追記する
+
+  ```xml
+  <staticContent>
+    <remove fileExtension=".wasm" />
+    <mimeMap fileExtension=".wasm" mimeType="application/wasm" />
+    <remove fileExtension=".mjs" />
+    <mimeMap fileExtension=".mjs" mimeType="text/javascript" />
+    <remove fileExtension=".bcmap" />
+    <mimeMap fileExtension=".bcmap" mimeType="application/octet-stream" />
+  </staticContent>
+  ```
+
+既存のIIS設定・`web.config`と競合する可能性があるため、本リポジトリでは`web.config`を同梱していません。必要に応じて
+配置環境側で追加してください。配置後は[`docs/TESTING.md`](TESTING.md)の「IIS実機配置後の確認」に沿って確認します。
+
+## 配置場所とブラウザ
+
+- 各ファイルは互いを相対パスで読み込みます。`markdownutil/`フォルダごとであれば、配置場所（サブフォルダ・仮想ディレクトリ）を
+  変えても動作します。フォルダ内の相対配置は崩さないでください。
+- 更新時は、`vendor/`と`LICENSES/`も含めてフォルダ全体を差し替えてください。
+- PDFの照合に使うPDF.jsは、`Promise.withResolvers`に対応したブラウザを必要とします。対応していない古いブラウザ（Edge・Chromeは
+  118以前）では、変換はできますが「元のPDFと照合できていません」と注記が付きます。
 
 ## 閉域環境での利用について
 
-- CDNを利用していません。AnyDoc・markdown-itを含め、必要なファイルはすべて`vendor/`配下に
-  同梱されています。
+- CDNを利用していません。必要なファイルはすべて`vendor/`配下に同梱されています。
 - 外部APIを利用していません。文書の変換・Markdownのレンダリングはすべてブラウザ内で完結します。
 - 選択した文書の内容をサーバへアップロードすることはありません。
-- 実行時にインターネット接続を必要としません（初回アクセス時も含め、外部ホストへの通信は
-  発生しません）。
+- 実行時にインターネット接続を必要としません。初回アクセス時も含め、MarkdownUtil自身が外部ホストへ通信することは
+  ありません（Markdownに外部URLの画像を書いた場合だけ、ブラウザが取得しに行きます。
+  [`docs/slides.md`](slides.md)の「外部通信について」を参照）。
 - テレメトリ・アクセス解析等の外部送信も行っていません。
 - localStorage / sessionStorage / IndexedDB / Cookie / 外部サーバのいずれにも、読み込んだ
   文書やMarkdown本文を保存しません。ページを閉じると内容は消えます（明示的に
   「Markdownを保存」した場合のみファイルとして残ります）。
-
-配置後の確認方法は[`docs/TESTING.md`](TESTING.md)を参照してください。
 
 ## CSP（Content-Security-Policy）とpostMessageの制限
 
 `index.html`に`Content-Security-Policy`を設定し、同梱ファイル以外の読み込みと外部への
 送信を明示的に禁止しています（`default-src 'self'`を基本に、AnyDoc WASM実行に必要な
 `wasm-unsafe-eval`、スライド表示用ドキュメント・Marpが生成するインライン`<script>`/`<style>`に
-必要な`unsafe-inline`のみ個別に許可）。Markdown内に書いた外部URL画像（`img-src`）は
-表示できます（[`docs/slides.md`](slides.md)「外部通信について」参照）。
+必要な`unsafe-inline`、埋め込み画像・フォントの`data:`、出力用の`blob:`等を個別に許可）。スクリプト等の通信先（`connect-src`）は
+配信元だけです。Markdown内に書いた外部URL画像（`img-src`）は表示できます。設定値の正本は`index.html`です。
+「HTML出力」で保存したファイルには、このCSPは含まれません。
 
 あわせて、スライドプレビュー用iframe・プレゼン専用ウィンドウとの`postMessage`によるやり取りは、
 送信元のwindowと送信元オリジンの両方を照合し、一致しないメッセージは受け付けません。
