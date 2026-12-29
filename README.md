@@ -82,7 +82,8 @@ IIS等の静的Webサーバの公開フォルダへ配置するだけで利用�
 - **HTTP配信が必須です。** `file://`で`index.html`を直接開くと、ESモジュールがブラウザの
   CORS制約で読み込めません（開発時のローカル確認も簡易HTTPサーバ経由で行ってください）。
 - **IISでは`.wasm`・`.mjs`・`.bcmap`のMIME設定を確認してください。** `.mjs`が未登録の場合は404となり、
-  画面が動作しません。`.bcmap`が未登録の場合は、一部の日本語PDFで元のPDFとの照合ができません。
+  画面が動作しません。`.wasm`が未登録の場合は文書を変換できず、`.bcmap`が未登録の場合は、一部の日本語PDFで
+  元のPDFとの照合ができません。
 
 詳しいMIME設定手順、閉域環境での確認項目、CSPの設定内容は
 [`docs/deployment.md`](docs/deployment.md)を参照してください。
@@ -100,12 +101,27 @@ MarkdownUtil自身のコード（`index.html` / `js/` / `css/` / `test/` / `tool
 
 ## 詳細ドキュメント
 
+現行の仕様・手順は、次の用途別のガイドを正本とします。
+
 - [対応形式・変換仕様](docs/formats.md)
 - [スライドプレビュー（Marp）](docs/slides.md)
 - [Markdown → Word出力](docs/word-export.md)
 - [配置・閉域利用](docs/deployment.md)
 - [依存ライブラリの管理](docs/dependencies.md)
 - [テスト](docs/TESTING.md)
-- [リリースノート](docs/release-note.md)
 - [ライセンス](LICENSE)
 - [Third-party notices](LICENSES/THIRD_PARTY_NOTICES.md)
+
+変更履歴は[リリースノート](docs/release-note.md)、未完了の作業・開発候補・実機確認は
+[Issues](https://github.com/YanTKYS/markdownutil/issues)で管理します。
+
+過去の技術評価は、調査時点の記録として`docs/archive/`に残しています（現行の仕様ではありません）。
+
+- [PPTX出力の技術評価（v0.8.1）](docs/archive/pptx-technical-evaluation-v0.8.1.md)
+- [Marp Coreバンドルの内包依存の更新（v0.9.4）](docs/archive/marp-bundle-review-v0.9.4.md)
+- [単体markdown-itの更新とKaTeXの外部フォント対策（v0.9.5）](docs/archive/markdown-it-katex-review-v0.9.5.md)
+- [Marpのバンドルが内包するmarkdown-itの追加更新（v0.9.6）](docs/archive/marp-bundle-review-v0.9.6.md)
+- [markdown-itの追加のセキュリティ更新（v0.9.7）](docs/archive/markdown-it-review-v0.9.7.md)
+
+これらはv0.9.10まで`docs/`直下にありました。以前のIssue・PRにある旧パスのリンクは、同じファイル名で`docs/archive/`を見るか、
+[移動前のコミット](https://github.com/YanTKYS/markdownutil/tree/d2e8ff90d5b105aea9a5bf0e77bd8dd24130ad01/docs)で開けます。

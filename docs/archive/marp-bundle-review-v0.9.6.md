@@ -1,5 +1,8 @@
 # Marpのバンドルが内包するmarkdown-itの追加更新（v0.9.6、Issue #65）
 
+> **過去の記録（v0.9.6・2026-12-26時点）です。** 現在の版・更新手順・残る制約は[`docs/dependencies.md`](../dependencies.md)を参照してください（この後、v0.9.7で`markdown-it`を更新）。
+> 本文は当時のままで、移動に伴うリンクだけを直しています。リンク先のファイルは現在の内容なので、当時の内容は[v0.9.6のコミット](https://github.com/YanTKYS/markdownutil/tree/6961642dd80987a83015ae42dcc7a97cc14fcbdf)で確認してください。
+
 [v0.9.5の記録](markdown-it-katex-review-v0.9.5.md)で申し送りとした、GHSA-fr4w-pm8g-6jv6への対応の記録です
 （確認日: 2026-12-26）。勧告との照合は確認日時点の公開情報によるもので、安全性を保証するものではありません。
 
@@ -15,7 +18,7 @@
 | 容量（gzip） | 3,823,497バイト（1,194,592） | 3,825,339バイト（1,194,879） |
 
 - 取得元: `https://registry.npmjs.org/markdown-it/-/markdown-it-14.4.0.tgz`（integrityは
-  [`vendor/marp/BUILD.json`](../vendor/marp/BUILD.json)とlockfileに記録）。lockfileの変更もこの1件だけ
+  [`vendor/marp/BUILD.json`](../../vendor/marp/BUILD.json)とlockfileに記録）。lockfileの変更もこの1件だけ
 - `tools/marp-bundle/`の手順で生成した。別のディレクトリで`npm ci`からやり直しても同じSHA-256になる
 - ライセンス全文は14.3.4と同じで、通知の変更は無い
 

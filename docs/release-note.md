@@ -48,7 +48,7 @@ markdown-itのセキュリティ修正への追随（画面・操作・出力の
   ある問題）に対応した
 - 架空原稿などの描画結果と、HTML出力・印刷・Word出力・PPTX出力がv0.9.6と一致することを確認した
 - 処理時間・比較・`slide` / `benri`へ移植する際の情報は
-  [`docs/markdown-it-review-v0.9.7.md`](markdown-it-review-v0.9.7.md)を参照
+  [`docs/archive/markdown-it-review-v0.9.7.md`](archive/markdown-it-review-v0.9.7.md)を参照
 
 ## v0.9.6
 
@@ -58,7 +58,7 @@ markdown-itのセキュリティ修正への追随（画面・操作・出力の
   （細工された原稿で画面が長時間止まることがある問題）に対応した
 - 架空原稿の描画結果と、HTML出力・印刷・PPTX出力がv0.9.5と一致することを確認した
 - 照合した勧告・比較・benriへ移植する際の情報は
-  [`docs/marp-bundle-review-v0.9.6.md`](marp-bundle-review-v0.9.6.md)を参照
+  [`docs/archive/marp-bundle-review-v0.9.6.md`](archive/marp-bundle-review-v0.9.6.md)を参照
 
 ## v0.9.5
 
@@ -73,7 +73,7 @@ markdown-itのセキュリティ修正への追随（画面・操作・出力の
   枚数の横に注意を表示するようにした。**v0.9.4以前に`math: katex`で保存したHTMLは自動では直らない**ため、必要なら
   `math: katex`を外して出力し直す（[`docs/slides.md`](slides.md)の「数式」を参照）
 - 照合した勧告・比較・残る制約の記録は
-  [`docs/markdown-it-katex-review-v0.9.5.md`](markdown-it-katex-review-v0.9.5.md)を参照
+  [`docs/archive/markdown-it-katex-review-v0.9.5.md`](archive/markdown-it-katex-review-v0.9.5.md)を参照
 
 ## v0.9.4
 
@@ -85,7 +85,7 @@ markdown-itのセキュリティ修正への追随（画面・操作・出力の
 - 架空原稿178件の描画結果と、HTML出力・印刷・PPTX出力が更新前と一致することを確認した
 - バンドルを同じ内容で作り直せるよう、開発専用のビルド環境（`tools/marp-bundle/`）と記録（`vendor/marp/BUILD.json`）を
   追加した。配布先・利用者端末での追加作業は無い
-- 照合した勧告・残る制約・比較の記録は[`docs/marp-bundle-review-v0.9.4.md`](marp-bundle-review-v0.9.4.md)を参照
+- 照合した勧告・残る制約・比較の記録は[`docs/archive/marp-bundle-review-v0.9.4.md`](archive/marp-bundle-review-v0.9.4.md)を参照
 
 ## v0.9.3
 

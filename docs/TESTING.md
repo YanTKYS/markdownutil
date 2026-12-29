@@ -1,8 +1,8 @@
 # テスト
 
-MarkdownUtilの検証手段は、Node.js上のユニットテストと、実ブラウザでの手動確認の2つです。
-過去のリリースで何を修正・確認したかは[`docs/release-note.md`](release-note.md)とGit履歴を
-参照してください。
+MarkdownUtilの検証手段は、Node.js上のユニットテストと、実ブラウザでの手動確認の2つです。この文書には現在の確認手順を書き、
+過去のリリースで何を修正・確認したかは[`docs/release-note.md`](release-note.md)と各PR、実機確認などの未完了の作業は
+[Issues](https://github.com/YanTKYS/markdownutil/issues)を参照してください。
 
 ## ユニットテスト
 
@@ -10,9 +10,11 @@ Node.js組み込みのテストランナー（`node --test`）だけで実行で
 不要です（閉域環境でも`npm install`なしに実行できます）。
 
 ```bash
-npm test              # Node.js 20以上
+npm test              # Node.js 22以上
 npm run test:coverage # カバレッジ付き（Node.js 22以上）
 ```
+
+Node.js 20では、PDF.jsが使う`Promise.withResolvers`が無いため、PDFの照合のテストが失敗します。
 
 - ブラウザ専用のAPI（DOM・`window.open`・クリップボード）は`test/helpers/fake-dom.js`の
   最小限の代用で置き換えています。
@@ -60,9 +62,29 @@ python3 -m http.server 8801
 PowerPoint・レイアウトの複雑なPDFなど、プログラムで生成したサンプルでは再現しにくい
 文書を使ってください。
 
+## IIS実機配置後の確認
+
+[`docs/deployment.md`](deployment.md)の設定を行ったうえで、開発者ツールのNetworkタブで次を確認します。配信できないときの影響も
+同じ文書にあります。
+
+- 画面を開いたとき、`vendor/markdown-it/markdown-it.esm.min.mjs`と`vendor/docx/docx.esm.min.mjs`が200・`text/javascript`、
+  `vendor/anydoc/anydoc_wasm_bg.wasm`が200・`application/wasm`で返る
+- 「スライド」へ切り替えたとき、`vendor/marp/marp-core.bundle.mjs`が200・`text/javascript`で返る
+- PDFを変換したとき、`vendor/pdfjs/pdf.min.mjs`・`pdf.worker.min.mjs`が200・`text/javascript`で返る
+- 一部のページだけが画像のみのPDFで「変換を続行」を選んだとき、`vendor/pdf-inspector/pdf_inspector_wasm_bg.wasm`が
+  200・`application/wasm`で返る
+- `vendor/pdfjs/cmaps/Adobe-Japan1-UCS2.bcmap`をブラウザで開き、404にならない
+- 外部ホストへの通信が発生していない
+
+## 依存ライブラリを更新した場合
+
+[`docs/dependencies.md`](dependencies.md)の手順に従い、更新前後で変換結果・レンダリング結果を
+比較してください。AnyDocの更新時は、代表的な形式を一通り変換し直し、`error.code`ごとの
+エラーメッセージが従来どおり成立することもあわせて確認します。
+
 ## 直近の確認結果
 
-最新リリース分のみを記載します（過去分はGit履歴を参照）。
+最新リリースの時点で実際に確認した結果です。上の手順とは別の記録で、次のリリースで置き換えます（過去分はGit履歴と各PRを参照）。
 
 - v0.9.10（背景画像の設定を全スライド共通に限定）
   - `npm test`: 264件すべて成功
@@ -74,22 +96,3 @@ PowerPoint・レイアウトの複雑なPDFなど、プログラムで生成し�
     枚数・寸法・ノート・画像が一致。共通背景の画像はPPTX内に1つだけ（スライドマスター）
   - 未確認: PowerPoint実機での表示（PPTXはファイル構造のみ確認）、印刷・プレゼン表示、庁内IIS、WindowsのEdge・Chrome、
     Firefox・Safari
-
-## IIS実機配置後の確認
-
-[`docs/deployment.md`](deployment.md)の設定を行ったうえで、開発者ツールのNetworkタブで
-次を確認します。
-
-- `vendor/anydoc/anydoc_wasm_bg.wasm`が200・`application/wasm`で返る
-- `vendor/markdown-it/markdown-it.esm.min.mjs`と`vendor/marp/marp-core.bundle.mjs`が
-  200・`text/javascript`で返る（`.mjs`が未登録だと404になり、画面またはスライド表示が
-  動作しません）
-- PDFを変換したとき、`vendor/pdfjs/pdf.min.mjs`・`pdf.worker.min.mjs`が200・`text/javascript`で返る
-- `vendor/pdfjs/cmaps/Adobe-Japan1-UCS2.bcmap`をブラウザで開き、404にならない
-- 外部ホストへの通信が発生していない
-
-## 依存ライブラリを更新した場合
-
-[`docs/dependencies.md`](dependencies.md)の手順に従い、更新前後で変換結果・レンダリング結果を
-比較してください。AnyDocの更新時は、代表的な形式を一通り変換し直し、`error.code`ごとの
-エラーメッセージが従来どおり成立することもあわせて確認します。
