@@ -97,7 +97,7 @@
           </select>
         </div>
         <div class="toolbar-group" role="group" aria-label="スライドの背景">
-          <button type="button" id="slide-background-btn" class="btn" title="スライドの背景画像（PNG/JPEG）を設定・変更・解除">背景画像</button>
+          <button type="button" id="slide-background-btn" class="btn" title="全スライド共通の背景画像（PNG/JPEG）を設定・変更・解除">背景画像</button>
         </div>
         <div class="toolbar-group" role="group" aria-label="スライドの出力">
           <button type="button" id="slide-export-html-btn" class="btn">HTML出力</button>
@@ -161,15 +161,12 @@
 
 <dialog class="bg-dialog" id="bg-dialog" aria-labelledby="bg-title">
   <div class="bg-header">
-    <h2 class="bg-title" id="bg-title">スライドの背景画像</h2>
+    <h2 class="bg-title" id="bg-title">全スライド共通の背景画像</h2>
     <button type="button" id="bg-close-btn" class="btn btn-subtle btn-icon" aria-label="背景画像の設定を閉じる">×</button>
   </div>
   <div class="bg-body">
     <p class="bg-note">PNG / JPEG の画像を選ぶと、Markdown の中に埋め込まれます（サーバへは送信されません）。保存した Markdown を開き直しても背景は保たれます。</p>
-    <div class="bg-field">
-      <label for="bg-scope" class="bg-label">適用範囲</label>
-      <select id="bg-scope" class="select"></select>
-    </div>
+    <p class="bg-note">スライドごとの背景指定（<code>_backgroundImage</code>・<code>![bg]</code> など）があるスライドでは、そちらが優先される場合があります。スライドごとの背景は、Markdown を直接編集して変更します。</p>
     <div class="bg-field">
       <label for="bg-size" class="bg-label">配置</label>
       <select id="bg-size" class="select">
